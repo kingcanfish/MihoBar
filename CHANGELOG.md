@@ -1,3 +1,17 @@
+## v0.4.9
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.4.9-10B981?style=flat-square) ![Core](https://img.shields.io/badge/Core-Mihomo-6366f1?style=flat-square)
+
+> 本次更新在代理组侧边弹出的节点列表顶部新增搜索功能，节点较多时可直接按名称或协议类型快速定位。
+
+### 📝 更新日志 (Changelog)
+
+**✨ 新功能 (Features)**
+
+- ![New](https://img.shields.io/badge/New-10B981?style=flat-square) **代理组节点搜索**：代理组侧边弹窗顶部新增固定搜索框，支持大小写不敏感与空格分隔多关键词匹配节点名称和协议类型，实时显示「匹配数 / 总数」并提供一键清空与 `Esc` 快捷清空/关闭；弹窗高度随筛选结果自适应收缩并保持顶部位置固定。
+
+---
+
 ## v0.4.8
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.4.8-10B981?style=flat-square) ![Core](https://img.shields.io/badge/Core-Mihomo-6366f1?style=flat-square)
