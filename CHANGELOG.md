@@ -1,3 +1,18 @@
+## v0.4.10
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.4.10-10B981?style=flat-square) ![Core](https://img.shields.io/badge/Core-Mihomo-6366f1?style=flat-square)
+
+> 本次更新为代理组节点列表新增多层传输/安全协议栈展示，并支持在弹窗顶部一键切换详细视图与紧凑单行视图。
+
+### 📝 更新日志 (Changelog)
+
+**✨ 新功能 (Features)**
+
+- ![New](https://img.shields.io/badge/New-10B981?style=flat-square) **节点多层协议栈展示**：自动解析当前本地配置与代理提供者中的节点传输及安全层信息，以两行紧凑布局展示完整协议栈（如 `VLESS · TCP · Reality · Vision`、`VLESS · WS · TLS`、`Hysteria2 · QUIC · Salamander`、`SS · aes-256-gcm · obfs-tls` 以及 `smux` / `dialer-proxy`），远程机器模式自动回退到内核 API 协议类型。
+- ![New](https://img.shields.io/badge/New-10B981?style=flat-square) **协议栈显示开关与搜索联动**：节点弹窗标题栏新增快捷切换按钮，可实时在两行详细协议栈与单行简洁模式间切换并记住偏好；节点搜索同时支持按传输层与安全层关键词（如 `reality`、`ws`、`grpc`、`vision`）快速筛选。
+
+---
+
 ## v0.4.9
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.4.9-10B981?style=flat-square) ![Core](https://img.shields.io/badge/Core-Mihomo-6366f1?style=flat-square)
