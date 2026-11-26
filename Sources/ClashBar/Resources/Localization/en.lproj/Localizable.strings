@@ -33,6 +33,8 @@
 "ui.action.sort_nodes_default" = "Default Node Order";
 "ui.action.show_latency_history" = "Show Last 4 Latencies";
 "ui.action.hide_latency_history" = "Show Latest Latency Only";
+"ui.action.show_protocol_stack" = "Show Protocol Stack";
+"ui.action.hide_protocol_stack" = "Switch to Compact View";
 "ui.action.refresh" = "Refresh";
 "ui.action.expand" = "Expand";
 "ui.action.collapse" = "Collapse";

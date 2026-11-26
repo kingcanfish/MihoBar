@@ -101,6 +101,16 @@ final class AppViewModel: ObservableObject {
         set { self.proxyStore.proxyNodeTypes = newValue }
     }
 
+    var proxyNodeDialerProxies: [String: String] {
+        get { self.proxyStore.proxyNodeDialerProxies }
+        set { self.proxyStore.proxyNodeDialerProxies = newValue }
+    }
+
+    var proxyNodeProtocolStacks: [String: [String]] {
+        get { self.proxyStore.proxyNodeProtocolStacks }
+        set { self.proxyStore.proxyNodeProtocolStacks = newValue }
+    }
+
     var providerProxyCount: Int {
         get { self.proxyStore.providerProxyCount }
         set { self.proxyStore.providerProxyCount = newValue }
@@ -394,6 +404,8 @@ final class AppViewModel: ObservableObject {
     var startupRefreshTask: Task<Void, Never>?
     var autoStartTask: Task<Void, Never>?
     var configDirectoryDebounceTask: Task<Void, Never>?
+    var proxyProtocolStackLoadTask: Task<Void, Never>?
+    var proxyProtocolStackFileSignatures: [String: String] = [:]
     var providerRefreshGeneration: Int = 0
     var lastTrafficSampleAt: Date?
     var lastTrafficDecodeAt: Date = .distantPast

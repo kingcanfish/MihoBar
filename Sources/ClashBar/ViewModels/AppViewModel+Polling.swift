@@ -281,6 +281,11 @@ extension AppViewModel {
         proxyGroups = []
         proxyDelaySamples = [:]
         proxyNodeTypes = [:]
+        proxyNodeDialerProxies = [:]
+        proxyNodeProtocolStacks = [:]
+        proxyProtocolStackFileSignatures = [:]
+        proxyProtocolStackLoadTask?.cancel()
+        proxyProtocolStackLoadTask = nil
         groupLatencyLoading = []
         isTestingAllGroupLatencies = false
         proxyLatencyTesting = []
@@ -438,9 +443,13 @@ extension AppViewModel {
 
         var delaySamples: [String: [Int]] = [:]
         var nodeTypes: [String: String] = [:]
+        var nodeDialerProxies: [String: String] = [:]
         for proxy in response.proxies.values {
             if proxy.all.isEmpty, let type = proxy.type.trimmedNonEmpty {
                 nodeTypes[proxy.name] = type
+            }
+            if let dialer = proxy.dialerProxy.trimmedNonEmpty {
+                nodeDialerProxies[proxy.name] = dialer
             }
             if !proxy.delayHistory.isEmpty {
                 delaySamples[proxy.name] = proxy.delayHistory
@@ -455,6 +464,9 @@ extension AppViewModel {
                 if let type = node.type.trimmedNonEmpty, nodeTypes[node.name] == nil {
                     nodeTypes[node.name] = type
                 }
+                if let dialer = node.dialerProxy.trimmedNonEmpty, nodeDialerProxies[node.name] == nil {
+                    nodeDialerProxies[node.name] = dialer
+                }
             }
         }
 
@@ -463,6 +475,65 @@ extension AppViewModel {
             api: delaySamples,
             previous: self.proxyDelaySamples)
         self.proxyNodeTypes = nodeTypes
+        self.proxyNodeDialerProxies = nodeDialerProxies
+        self.refreshProxyNodeProtocolStacksIfNeeded()
+    }
+
+    func refreshProxyNodeProtocolStacksIfNeeded(force: Bool = false) {
+        guard !self.isRemoteTarget else {
+            self.proxyProtocolStackLoadTask?.cancel()
+            self.proxyProtocolStackLoadTask = nil
+            self.proxyProtocolStackFileSignatures = [:]
+            self.proxyNodeProtocolStacks = [:]
+            return
+        }
+
+        guard let configURL = self.configService.selectedConfig else {
+            self.proxyProtocolStackLoadTask?.cancel()
+            self.proxyProtocolStackLoadTask = nil
+            self.proxyProtocolStackFileSignatures = [:]
+            self.proxyNodeProtocolStacks = [:]
+            return
+        }
+
+        let standardizedConfigPath = configURL.standardizedFileURL.path
+        if !force {
+            if self.proxyProtocolStackLoadTask != nil {
+                return
+            }
+            if !self.proxyProtocolStackFileSignatures.isEmpty,
+               self.proxyProtocolStackFileSignatures[standardizedConfigPath] != nil
+            {
+                let currentSignatures = ProxyProtocolStackParser.currentFileSignatures(
+                    for: Array(self.proxyProtocolStackFileSignatures.keys))
+                if currentSignatures == self.proxyProtocolStackFileSignatures {
+                    return
+                }
+            }
+        } else {
+            self.proxyProtocolStackLoadTask?.cancel()
+            self.proxyProtocolStackLoadTask = nil
+        }
+
+        let workingDirectoryURL = self.workingDirectoryManager.rootDirectoryURL
+        let expectedConfigPath = standardizedConfigPath
+        self.proxyProtocolStackLoadTask = Task { [weak self] in
+            let result = await Task.detached(priority: .utility) {
+                ProxyProtocolStackParser.loadStacks(
+                    configURL: configURL,
+                    workingDirectoryURL: workingDirectoryURL)
+            }.value
+
+            guard let self, !Task.isCancelled else { return }
+            self.proxyProtocolStackLoadTask = nil
+            guard !self.isRemoteTarget,
+                  self.configService.selectedConfig?.standardizedFileURL.path == expectedConfigPath
+            else {
+                return
+            }
+            self.proxyProtocolStackFileSignatures = result.fileSignatures
+            self.proxyNodeProtocolStacks = result.stacks
+        }
     }
 
     private static func mergeProxyDelaySamples(

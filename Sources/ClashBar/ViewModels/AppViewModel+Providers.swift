@@ -290,6 +290,7 @@ extension AppViewModel {
 
             let currentNames = Set(filteredProxyProviders.keys)
             self.providerUpdating = self.providerUpdating.intersection(currentNames)
+            self.refreshProxyNodeProtocolStacksIfNeeded(force: true)
         }
     }
 

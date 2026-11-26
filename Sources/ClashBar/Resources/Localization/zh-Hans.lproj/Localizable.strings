@@ -33,6 +33,8 @@
 "ui.action.sort_nodes_default" = "节点默认排序";
 "ui.action.show_latency_history" = "显示最近 4 次延迟";
 "ui.action.hide_latency_history" = "只显示最新延迟";
+"ui.action.show_protocol_stack" = "显示详细协议栈";
+"ui.action.hide_protocol_stack" = "切换为单行简洁显示";
 "ui.action.refresh" = "刷新";
 "ui.action.expand" = "展开";
 "ui.action.collapse" = "折叠";

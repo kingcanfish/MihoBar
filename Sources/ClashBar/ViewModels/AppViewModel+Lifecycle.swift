@@ -222,6 +222,8 @@ extension AppViewModel {
         self.startupRefreshTask = nil
         self.autoStartTask?.cancel()
         self.autoStartTask = nil
+        self.proxyProtocolStackLoadTask?.cancel()
+        self.proxyProtocolStackLoadTask = nil
         self.proxyPortsAutoSaveTask?.cancel()
         self.proxyPortsAutoSaveTask = nil
         self.settingsFeedbackClearTask?.cancel()

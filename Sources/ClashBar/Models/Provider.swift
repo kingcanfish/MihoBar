@@ -103,17 +103,20 @@ struct ProviderSubscriptionInfo: Decodable, Equatable {
 struct ProviderProxyNode: Decodable, Equatable {
     let name: String
     let type: String?
+    let dialerProxy: String?
     let delayHistory: [Int]
 
     private enum CodingKeys: String, CodingKey {
         case name
         case type
+        case dialerProxy = "dialer-proxy"
         case history
     }
 
-    init(name: String, type: String? = nil, delayHistory: [Int] = []) {
+    init(name: String, type: String? = nil, dialerProxy: String? = nil, delayHistory: [Int] = []) {
         self.name = name
         self.type = type
+        self.dialerProxy = dialerProxy.trimmedNonEmpty
         self.delayHistory = delayHistory
     }
 
@@ -121,6 +124,7 @@ struct ProviderProxyNode: Decodable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.name = try container.decodeIfPresent(String.self, forKey: .name) ?? "-"
         self.type = try container.decodeIfPresent(String.self, forKey: .type)
+        self.dialerProxy = try container.decodeIfPresent(String.self, forKey: .dialerProxy).trimmedNonEmpty
         self.delayHistory = container.decodeDelayHistory(forKey: .history)
     }
 }

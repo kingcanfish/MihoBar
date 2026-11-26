@@ -341,6 +341,7 @@ extension ProxyTabView {
                 emptyText: tr("ui.common.na"),
                 noMatchText: tr("ui.empty.proxy_nodes.no_match"),
                 nodeType: { proxyStore.proxyNodeTypes[$0].trimmedNonEmpty },
+                nodeProtocolLayers: { proxyStore.protocolLayers(for: $0) },
                 dismiss: dismiss,
                 leading: {
                     if let iconURL {
@@ -348,13 +349,26 @@ extension ProxyTabView {
                     }
                 },
                 trailing: {
-                    self.providerActionButton(
-                        .healthcheck,
-                        isLoading: proxyStore.groupLatencyLoading.contains(group.name))
-                    {
-                        await appViewModel.refreshGroupLatency(group)
+                    HStack(spacing: T.space2) {
+                        self.compactTopIcon(
+                            "square.stack.3d.up",
+                            label: tr(showNodeProtocolStack
+                                ? "ui.action.hide_protocol_stack"
+                                : "ui.action.show_protocol_stack"),
+                            isOn: showNodeProtocolStack,
+                            size: 22)
+                        {
+                            showNodeProtocolStack.toggle()
+                        }
+
+                        self.providerActionButton(
+                            .healthcheck,
+                            isLoading: proxyStore.groupLatencyLoading.contains(group.name))
+                        {
+                            await appViewModel.refreshGroupLatency(group)
+                        }
+                        .help(tr("ui.action.test_latency"))
                     }
-                    .help(tr("ui.action.test_latency"))
                 },
                 row: { node in
                     let nodeSamples = appViewModel.delaySamples(group: group.name, node: node)
@@ -362,6 +376,8 @@ extension ProxyTabView {
                     ProxyGroupPopoverNodeItem(
                         title: node,
                         typeText: proxyStore.proxyNodeTypes[node].trimmedNonEmpty,
+                        protocolLayers: proxyStore.protocolLayers(for: node),
+                        showProtocolStack: showNodeProtocolStack,
                         delayText: appViewModel.delayText(group: group.name, node: node),
                         delaySamples: nodeSamples,
                         delayColor: latencyColor(nodeDelay),
@@ -384,6 +400,7 @@ extension ProxyTabView {
     func nodePopoverContentWidth(_ group: ProxyGroup) -> CGFloat {
         let nameFont = NSFont.systemFont(ofSize: T.FontSize.body, weight: .semibold)
         let typeFont = NSFont.systemFont(ofSize: T.FontSize.caption, weight: .medium)
+        let stackFont = NSFont.systemFont(ofSize: 10, weight: .semibold)
         func textWidth(_ text: String, _ font: NSFont) -> CGFloat {
             ceil((text as NSString).size(withAttributes: [.font: font]).width)
         }
@@ -391,7 +408,13 @@ extension ProxyTabView {
         var widest: CGFloat = 0
         for node in group.all {
             var rowWidth = textWidth(node, nameFont)
-            if let type = proxyStore.proxyNodeTypes[node].trimmedNonEmpty {
+            if self.showNodeProtocolStack {
+                let layers = proxyStore.protocolLayers(for: node)
+                if !layers.isEmpty {
+                    let stackWidth = textWidth(layers.joined(separator: " · "), stackFont)
+                    rowWidth = max(rowWidth, stackWidth)
+                }
+            } else if let type = proxyStore.proxyNodeTypes[node].trimmedNonEmpty {
                 // Badge: text + horizontal padding + spacing before it.
                 rowWidth += textWidth(type, typeFont) + T.space4 * 2 + T.space1
             }
@@ -503,6 +526,7 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
     let emptyText: String
     let noMatchText: String
     let nodeType: (String) -> String?
+    let nodeProtocolLayers: (String) -> [String]
     let dismiss: () -> Void
     let leading: () -> Leading
     let trailing: () -> Trailing
@@ -522,6 +546,7 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         emptyText: String,
         noMatchText: String,
         nodeType: @escaping (String) -> String?,
+        nodeProtocolLayers: @escaping (String) -> [String],
         dismiss: @escaping () -> Void,
         @ViewBuilder leading: @escaping () -> Leading,
         @ViewBuilder trailing: @escaping () -> Trailing,
@@ -533,6 +558,7 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         self.emptyText = emptyText
         self.noMatchText = noMatchText
         self.nodeType = nodeType
+        self.nodeProtocolLayers = nodeProtocolLayers
         self.dismiss = dismiss
         self.leading = leading
         self.trailing = trailing
@@ -553,9 +579,11 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         guard !tokens.isEmpty else { return self.frozenNodes }
         return self.frozenNodes.filter { node in
             let typeText = self.nodeType(node)
+            let layers = self.nodeProtocolLayers(node)
             return tokens.allSatisfy { token in
                 node.localizedCaseInsensitiveContains(token)
                     || (typeText?.localizedCaseInsensitiveContains(token) == true)
+                    || layers.contains(where: { $0.localizedCaseInsensitiveContains(token) })
             }
         }
     }
@@ -704,6 +732,8 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
 private struct ProxyGroupPopoverNodeItem: View {
     let title: String
     let typeText: String?
+    let protocolLayers: [String]
+    let showProtocolStack: Bool
     let delayText: String
     let delaySamples: [Int]
     let delayColor: Color
@@ -720,37 +750,57 @@ private struct ProxyGroupPopoverNodeItem: View {
         self.delaySamples.last
     }
 
+    private var showsProtocolStackRow: Bool {
+        self.showProtocolStack && !self.protocolLayers.isEmpty
+    }
+
+    private var rowHeight: CGFloat {
+        self.showsProtocolStackRow ? T.rowHeight : T.compactRowHeight
+    }
+
     var body: some View {
         HStack(spacing: T.space1) {
             Button(action: self.action) {
-                HStack(spacing: T.space1) {
+                HStack(alignment: .center, spacing: T.space1) {
                     Image(systemName: self.selected ? "checkmark.circle.fill" : "circle")
                         .font(.app(size: T.FontSize.caption, weight: .semibold))
                         .foregroundStyle(self
                             .selected ? self.nativeAccent : self.nativeTertiaryLabel)
                         .frame(width: 11, alignment: .center)
 
-                    // Fixed popover width: long names truncate and scroll on hover instead of
-                    // widening the popover (which shifted it sideways while it settled).
-                    MarqueeText(
-                        text: self.title,
-                        font: .app(size: T.FontSize.body, weight: self.selected ? .semibold : .medium),
-                        color: self.selected ? self.nativePrimaryLabel : self.nativeSecondaryLabel,
-                        isActive: self.isHovered)
+                    if self.showsProtocolStackRow {
+                        VStack(alignment: .leading, spacing: 1) {
+                            MarqueeText(
+                                text: self.title,
+                                font: .app(size: T.FontSize.body, weight: self.selected ? .semibold : .medium),
+                                color: self.selected ? self.nativePrimaryLabel : self.nativeSecondaryLabel,
+                                isActive: self.isHovered)
 
-                    if let typeText = self.typeText {
-                        Text(typeText)
-                            .font(.app(size: T.FontSize.caption, weight: .medium))
-                            .foregroundStyle(self.selected ? self.nativePrimaryLabel.opacity(0.72) : self
-                                .nativeSecondaryLabel
-                                .opacity(0.82))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.horizontal, T.space4)
-                            .padding(.vertical, T.space1)
-                            .background(
-                                RoundedRectangle(cornerRadius: T.cornerRadius, style: .continuous)
-                                    .fill(Color(nsColor: .quaternaryLabelColor).opacity(self.selected ? 0.18 : 0.1)))
+                            self.protocolStackLine
+                        }
+                    } else {
+                        // Fixed popover width: long names truncate and scroll on hover instead of
+                        // widening the popover (which shifted it sideways while it settled).
+                        MarqueeText(
+                            text: self.title,
+                            font: .app(size: T.FontSize.body, weight: self.selected ? .semibold : .medium),
+                            color: self.selected ? self.nativePrimaryLabel : self.nativeSecondaryLabel,
+                            isActive: self.isHovered)
+
+                        if let typeText = self.typeText {
+                            Text(typeText)
+                                .font(.app(size: T.FontSize.caption, weight: .medium))
+                                .foregroundStyle(self.selected ? self.nativePrimaryLabel.opacity(0.72) : self
+                                    .nativeSecondaryLabel
+                                    .opacity(0.82))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, T.space4)
+                                .padding(.vertical, T.space1)
+                                .background(
+                                    RoundedRectangle(cornerRadius: T.cornerRadius, style: .continuous)
+                                        .fill(Color(nsColor: .quaternaryLabelColor).opacity(self.selected ? 0.18 : 0.1)))
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -760,13 +810,35 @@ private struct ProxyGroupPopoverNodeItem: View {
 
             self.latencyControl
         }
-        .frame(height: T.compactRowHeight)
+        .frame(height: self.rowHeight)
         .padding(.horizontal, T.space4)
         .padding(.vertical, T.space1)
         .background(
             RoundedRectangle(cornerRadius: T.cornerRadius, style: .continuous)
                 .fill(self.rowBackground))
         .onHover { self.isHovered = $0 }
+    }
+
+    private var protocolStackLine: some View {
+        let primaryColor = self.selected ? self.nativePrimaryLabel.opacity(0.78) : self.nativeSecondaryLabel
+        let detailColor = self.selected ? self.nativeSecondaryLabel : self.nativeSecondaryLabel.opacity(0.76)
+        let separatorColor = self.nativeTertiaryLabel.opacity(0.8)
+
+        return self.protocolLayers.enumerated().reduce(Text("")) { partial, item in
+            let (index, layer) = item
+            let layerText = Text(layer)
+                .font(.app(size: 10, weight: index == 0 ? .semibold : .medium))
+                .foregroundColor(index == 0 ? primaryColor : detailColor)
+            if index == 0 {
+                return layerText
+            }
+            let separator = Text(" · ")
+                .font(.app(size: 10, weight: .medium))
+                .foregroundColor(separatorColor)
+            return partial + separator + layerText
+        }
+        .lineLimit(1)
+        .truncationMode(.tail)
     }
 
     /// The latency stays visible; the test action sits in its own trailing slot (shown on hover)

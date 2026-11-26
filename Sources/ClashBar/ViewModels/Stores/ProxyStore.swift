@@ -27,6 +27,31 @@ final class ProxyStore: ObservableObject {
         willSet { self.publishChangeIfNeeded(current: self.proxyNodeTypes, next: newValue) }
     }
 
+    var proxyNodeDialerProxies: [String: String] = [:] {
+        willSet { self.publishChangeIfNeeded(current: self.proxyNodeDialerProxies, next: newValue) }
+    }
+
+    var proxyNodeProtocolStacks: [String: [String]] = [:] {
+        willSet { self.publishChangeIfNeeded(current: self.proxyNodeProtocolStacks, next: newValue) }
+    }
+
+    func protocolLayers(for node: String) -> [String] {
+        var layers = self.proxyNodeProtocolStacks[node] ?? []
+        if layers.isEmpty {
+            guard let typeText = self.proxyNodeTypes[node].trimmedNonEmpty else { return [] }
+            return ProxyProtocolStackParser.buildLayers(
+                from: typeText,
+                extraDialerProxy: self.proxyNodeDialerProxies[node])
+        }
+        if let dialer = self.proxyNodeDialerProxies[node].trimmedNonEmpty {
+            let viaTag = "via \(dialer)"
+            if !layers.contains(where: { $0.caseInsensitiveCompare(viaTag) == .orderedSame }) {
+                layers.append(viaTag)
+            }
+        }
+        return layers
+    }
+
     var isProxySyncing = false {
         willSet { self.publishChangeIfNeeded(current: self.isProxySyncing, next: newValue) }
     }
