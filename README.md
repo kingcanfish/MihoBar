@@ -1,10 +1,8 @@
 <div align="center">
 
-<img src="./docs/public/clashbar-logo.png" width="220" alt="MihoBar Logo" />
-
 # MihoBar
 
-原生 macOS 菜单栏代理客户端，基于 `SwiftUI + AppKit`，由 `mihomo` 驱动。  
+原生 macOS 菜单栏网络管理客户端，基于 `SwiftUI + AppKit` 构建。  
 采用 macOS 原生 Liquid Glass 与 Apple HIG 交互设计，轻量、稳定，在菜单栏一站式完成配置、节点检索、协议栈查看、规则、连接与系统代理管理。 ✨
 
 <p>
@@ -44,22 +42,13 @@
 
 ## ✨ 特点
 
-- 🪶 **极致轻量**：纯原生 `SwiftUI + AppKit`，零第三方依赖，无内核版体积约 **3 MB**
+- 🪶 **极致轻量**：纯原生 `SwiftUI + AppKit`，零第三方依赖，纯净版体积约 **3 MB**
 - 🪟 **macOS 原生质感**：按 Apple HIG 统一视觉层级与配色，在 macOS 26+ 支持系统原生 Liquid Glass（`NSGlassEffectView`）材质，并适配「增强对比度」
-- 🔍 **高效节点管理**：代理组侧边弹窗内置**实时节点搜索**（支持空格多关键词与协议关键词）、**多层传输/安全协议栈展示**（如 `VLESS · TCP · Reality · Vision`、`VLESS · WS · TLS`、`Hysteria2 · QUIC · Salamander`）与单行/双行一键切换
-- ⚡ **顺手的日常交互**：代理提供者一键全部更新、切换节点可选自动断开旧连接、延迟历史趋势与测速状态反馈、单节点与整组测速
+- 🔍 **高效节点管理**：分组侧边弹窗内置**实时节点搜索**（支持空格多关键词与协议关键词）、**多层传输/安全协议栈展示**（如 `VLESS · TCP · Reality · Vision`、`VLESS · WS · TLS`、`Hysteria2 · QUIC · Salamander`）与单行/双行一键切换
+- ⚡ **顺手的日常交互**：订阅源一键全部更新、切换节点可选自动断开旧连接、延迟历史趋势与测速状态反馈、单节点与整组测速
 - 📊 **实时可观测**：实时上下行速率与流量曲线、活动连接按实时上传/下载速率排序（悬停暂停重排）、规则按策略分组与过滤、日志多维检索
-- 🔐 **系统深度集成**：特权 Helper 系统代理接管、TUN 模式、开机自启、Wi‑Fi（SSID）自动切换配置、远程 Mihomo 机器管理
+- 🔐 **系统深度集成**：特权 Helper 系统代理接管、TUN 模式、开机自启、Wi‑Fi（SSID）自动切换配置、远程控制端管理
 - 🌍 **中英双语**：简体中文 / English，浅色 / 深色 / 跟随系统
-
-### 📏 体积对比（macOS Finder 显示值，仅供参考）
-
-| 客户端                |     体积 |
-| --------------------- | -------: |
-| MihoBar.app (No Core) |     3 MB |
-| ClashMac.app          |  75.2 MB |
-| Clash Verge.app       | 128.4 MB |
-| Clash Party.app       | 496.7 MB |
 
 ## 📦 安装
 
@@ -88,49 +77,46 @@ brew uninstall --zap --cask mihobar
 
 ### 手动安装
 
-从 [GitHub Releases](https://github.com/kingcanfish/MihoBar/releases) 下载对应架构的 `.dmg`（Apple Silicon / Intel，支持内置内核版与无内核纯净版），将 `MihoBar.app` 拖入 `/Applications`。
+从 [GitHub Releases](https://github.com/kingcanfish/MihoBar/releases) 下载对应架构的 `.dmg`（Apple Silicon / Intel，提供内置核心版与纯净版），将 `MihoBar.app` 拖入 `/Applications`。
 
 > [!IMPORTANT]
 >
-> - ⚠️ 同一时间只让一个 mihomo / Clash 系客户端接管系统代理。
+> - ⚠️ 同一时间请只保留一个同类客户端接管系统代理。
 > - 📂 系统代理依赖打包后的 `.app`；请放到 `/Applications` 后再使用。
-> - 🔑 第一次开启系统代理时输入管理员密码。Helper 会安装到系统目录，之后更新应用无需重复授权。开机自启仍需在「系统设置 → 通用 → 登录项」中允许 MihoBar。
-> - 🔄 从旧版 ClashBar 升级到 MihoBar 时，首次启动会自动将原 `~/Library/Application Support/clashbar` 下的配置与内核复制到 `~/Library/Application Support/mihobar`。
+> - 🔑 第一次开启系统代理时需要输入管理员密码安装特权 Helper，安装完成后更新应用无需重复授权；开机自启需在「系统设置 → 通用 → 登录项」中允许 MihoBar。
 
 ## 🚀 快速上手
 
 1. 🖱️ 点击菜单栏图标打开面板
 2. 📥 在「节点」页选择或导入本地配置 / 远程订阅链接
-3. ▶️ 点击启动或重启内核
+3. ▶️ 启动或重启内核服务
 4. 🎛️ 选择运行模式：`规则` / `全局` / `直连`
-5. 📶 在代理组中搜索并切换节点、测速，确认可用后再开启系统代理或 TUN
+5. 📶 在分组中搜索并切换节点、测速，确认可用后再开启系统代理或 TUN
 
 ## 🗺️ 功能一览
 
-| 页面           | 内容                                                                 |
-| -------------- | -------------------------------------------------------------------- |
-| 🧭 节点        | 流量曲线、配置与订阅管理、系统代理 / TUN、节点搜索、多层协议栈与测速 |
-| 📚 分流        | 规则统计、关键词筛选、按策略分组查看、Rule Provider 刷新             |
-| 🌐 连接        | 活动连接过滤、按实时速率 / 流量排序（悬停暂停重排）、关闭单条 / 全部 |
-| 🪵 日志        | 来源与级别过滤、关键词检索、复制与清空日志                           |
-| ⚙️ 设置        | 语言、外观、状态栏样式、端口、代理绕过、远程机器与内核/Geo 维护      |
+| 页面     | 内容                                                                 |
+| -------- | -------------------------------------------------------------------- |
+| 🧭 节点  | 流量曲线、配置与订阅管理、系统代理 / TUN、节点搜索、多层协议栈与测速 |
+| 📚 分流  | 规则统计、关键词筛选、按策略分组查看、规则源刷新                     |
+| 🌐 连接  | 活动连接过滤、按实时速率 / 流量排序（悬停暂停重排）、关闭单条 / 全部 |
+| 🪵 日志  | 来源与级别过滤、关键词检索、复制与清空日志                           |
+| ⚙️ 设置  | 语言、外观、状态栏样式、端口、代理绕过、远程机器与维护操作           |
 
-📁 运行时数据目录：`~/Library/Application Support/mihobar`  
-🧩 内置内核路径：`~/Library/Application Support/mihobar/core/mihomo`
+📁 运行时数据目录：`~/Library/Application Support/mihobar`
 
 ## 🛠️ 开发构建
 
 ```sh
 # 依赖：Xcode / Swift 6.2+、macOS 13+
-make build                 # 产出 dist/MihoBar.app（默认不含 Core）
-make build WITH_CORE=1     # 打包并内置 mihomo 内核
+make build                 # 产出 dist/MihoBar.app（默认纯净版）
+make build WITH_CORE=1     # 打包并内置核心组件
 make dist WITH_CORE=1      # 产出 .app + .dmg 与 .sha256
 ```
 
 ## 🙏 鸣谢
 
-- 本项目基于 [Sitoi/ClashBar](https://github.com/Sitoi/ClashBar) 二次开发与深度改造，感谢原作者的开源贡献。
-- 感谢 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 提供强大的代理内核能力。
+- 本项目基于开源社区前序项目二次开发与深度改造，感谢原作者及所有开源贡献者。
 
 ## 📄 开源许可
 

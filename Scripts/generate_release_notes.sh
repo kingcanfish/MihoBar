@@ -51,9 +51,9 @@ ${changelog_section}
 
 ### 📥 下载地址 (Downloads)
 
-请根据您的 Mac 处理器芯片选择对应的版本下载（普通用户建议下载带有 **[内置内核]** 的版本）：
+请根据您的 Mac 处理器芯片选择对应的版本下载（普通用户建议下载带有 **[内置核心]** 的版本）：
 
-| 🖥 平台架构 (Architecture) | 📦 内置 Mihomo 内核 (默认推荐) | 🛠️ 无内核纯净版 (适合高阶用户) |
+| 🖥 平台架构 (Architecture) | 📦 内置核心版 (默认推荐) | 🛠️ 纯净版 (适合高阶用户) |
 | :--- | :--- | :--- |
 | ![Apple Silicon](https://img.shields.io/badge/Apple_Silicon-M系列芯片-0071E3?style=flat-square&logo=apple&logoColor=white) | [MihoBar-${version}-apple-silicon.dmg](${download_base}/MihoBar-${version}-apple-silicon.dmg) | [MihoBar-${version}-apple-silicon-no-core.dmg](${download_base}/MihoBar-${version}-apple-silicon-no-core.dmg) |
 | ![Intel](https://img.shields.io/badge/Intel-x86__64-0071C5?style=flat-square&logo=intel&logoColor=white) | [MihoBar-${version}-intel.dmg](${download_base}/MihoBar-${version}-intel.dmg) | [MihoBar-${version}-intel-no-core.dmg](${download_base}/MihoBar-${version}-intel-no-core.dmg) |
