@@ -28,7 +28,7 @@ struct AppDependencies {
             httpMaximumConnectionsPerHost: 4))
         let clashbarLogStore = AppLogStore(
             logFileURL: workingDirectoryManager.logsDirectoryURL.appendingPathComponent(
-                "clashbar.log",
+                "mihobar.log",
                 isDirectory: false))
         let mihomoLogStore = AppLogStore(
             logFileURL: workingDirectoryManager.logsDirectoryURL.appendingPathComponent(

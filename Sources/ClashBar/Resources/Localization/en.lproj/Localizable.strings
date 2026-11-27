@@ -10,7 +10,7 @@
 "ui.log_filter.warning" = "Warning";
 "ui.log_filter.error" = "Error";
 "ui.log_source.all" = "All";
-"ui.log_source.clashbar" = "ClashBar";
+"ui.log_source.clashbar" = "MihoBar";
 "ui.log_source.mihomo" = "Mihomo";
 
 "ui.header.status.running" = "Running";
@@ -109,7 +109,7 @@
 "ui.quick.ssid.enable_auto_switch" = "Enable Wi-Fi Auto Switch";
 "ui.quick.ssid.disable_auto_switch" = "Disable Wi-Fi Auto Switch";
 "ui.quick.ssid.usage_hint" = "After enabling, right-click a config file to bind.";
-"ui.banner.ssid_strategy.title" = "ClashBar Config Auto Switch";
+"ui.banner.ssid_strategy.title" = "MihoBar Config Auto Switch";
 "ui.banner.copied.title" = "Terminal Proxy Command Copied";
 "ui.banner.mode.title" = "Proxy Mode";
 "ui.system_proxy.remote_target_warning" = "System proxy currently points to a remote core. Make sure the remote endpoint remains reachable.";
@@ -256,13 +256,13 @@
 "app.settings.error.save_failed" = "%@ save failed: %@";
 "app.settings.overlay_success" = "Local settings preserved and applied over current config";
 "app.launch_at_login.error.unsupported_environment" = "Launch at login can only be enabled from the packaged .app build";
-"app.launch_at_login.error.requires_approval" = "Allow ClashBar in System Settings > General > Login Items";
+"app.launch_at_login.error.requires_approval" = "Allow MihoBar in System Settings > General > Login Items";
 "app.launch_at_login.error.register_failed" = "Failed to enable launch at login: %@";
 "app.launch_at_login.error.unregister_failed" = "Failed to disable launch at login: %@";
 "app.system_proxy.error.invalid_host" = "Invalid proxy host";
 "app.system_proxy.error.invalid_port" = "Invalid proxy port";
 "app.system_proxy.error.helper_not_bundled" = "Privileged helper not found in app bundle. Use the packaged .app/.dmg build";
-"app.system_proxy.error.helper_install_location" = "Move ClashBar.app to /Applications and reopen it before enabling system proxy";
+"app.system_proxy.error.helper_install_location" = "Move MihoBar.app to /Applications and reopen it before enabling system proxy";
 "app.system_proxy.error.helper_not_registered" = "Privileged helper is not installed";
 "app.system_proxy.error.helper_start_timed_out" = "Privileged helper did not start. Allow it in System Settings > General > Login Items if macOS asks, then try again";
 "app.system_proxy.error.helper_authorization_cancelled" = "Administrator authorization was cancelled";
@@ -277,7 +277,7 @@
 "app.system_proxy.alert.helper_install_failed" = "Helper install failed";
 "app.system_proxy.alert.helper_connection_failed" = "Helper connection failed";
 "app.system_proxy.alert.helper_operation_failed" = "System proxy operation failed";
-"app.system_proxy.alert.helper_install_location" = "Move ClashBar to /Applications first";
+"app.system_proxy.alert.helper_install_location" = "Move MihoBar to /Applications first";
 "app.system_proxy.alert.helper_not_bundled" = "Helper missing from app bundle";
 "app.system_proxy.alert.unknown" = "System proxy operation failed";
 "app.tun.error.binary_not_found" = "No mihomo core was found. Copy an executable named \"mihomo\" to %@ first.";
@@ -317,9 +317,9 @@
 "app.core.alert.start_failed.title" = "Core Start Failed";
 "app.core.alert.restart_failed.title" = "Core Restart Failed";
 "app.core.alert.process_terminated.title" = "Core Terminated Unexpectedly";
-"app.core.error.binary_not_found" = "No mihomo core was found. Copy an executable named \"mihomo\" to %@, then start ClashBar Core again.";
+"app.core.error.binary_not_found" = "No mihomo core was found. Copy an executable named \"mihomo\" to %@, then start MihoBar Core again.";
 "app.core.setup_required.title" = "Install Mihomo Core";
-"app.core.setup_required.message" = "This build does not bundle mihomo. Before first use, copy an executable named \"mihomo\" into:\n%@\n\nClashBar will load the core from that folder.";
+"app.core.setup_required.message" = "This build does not bundle mihomo. Before first use, copy an executable named \"mihomo\" into:\n%@\n\nMihoBar will load the core from that folder.";
 
 "log.process.terminated" = "mihomo terminated with code %d";
 "log.working_dir_init_failed" = "Failed to initialize working directory: %@";

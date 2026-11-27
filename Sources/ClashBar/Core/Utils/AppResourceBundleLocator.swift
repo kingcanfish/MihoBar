@@ -1,7 +1,10 @@
 import Foundation
 
 enum AppResourceBundleLocator {
-    private static let moduleBundleName = "ClashBar_ClashBar.bundle"
+    private static let candidateModuleBundleNames = [
+        "MihoBar_MihoBar.bundle",
+        "ClashBar_ClashBar.bundle",
+    ]
 
     static func moduleBundle() -> Bundle? {
         for url in self.candidateModuleBundleURLs() {
@@ -33,6 +36,9 @@ enum AppResourceBundleLocator {
     }
 
     private static let candidateConfigTemplateRelativePaths = [
+        "ConfigTemplates/MihoBar.yaml",
+        "Resources/ConfigTemplates/MihoBar.yaml",
+        "MihoBar.yaml",
         "ConfigTemplates/ClashBar.yaml",
         "Resources/ConfigTemplates/ClashBar.yaml",
         "ClashBar.yaml",
@@ -54,19 +60,21 @@ enum AppResourceBundleLocator {
         var urls: [URL] = []
 
         let appBundleURL = Bundle.main.bundleURL
-        urls.append(appBundleURL.appendingPathComponent(self.moduleBundleName, isDirectory: true))
-
-        if let appResourcesURL = Bundle.main.resourceURL {
-            urls.append(appResourcesURL.appendingPathComponent(self.moduleBundleName, isDirectory: true))
-            urls.append(
-                appResourcesURL
-                    .appendingPathComponent("Resources", isDirectory: true)
-                    .appendingPathComponent(self.moduleBundleName, isDirectory: true))
-        }
-
+        let appResourcesURL = Bundle.main.resourceURL
         let executableURL = URL(fileURLWithPath: CommandLine.arguments[0], isDirectory: false)
         let executableDirectoryURL = executableURL.deletingLastPathComponent()
-        urls.append(executableDirectoryURL.appendingPathComponent(self.moduleBundleName, isDirectory: true))
+
+        for bundleName in self.candidateModuleBundleNames {
+            urls.append(appBundleURL.appendingPathComponent(bundleName, isDirectory: true))
+            if let appResourcesURL {
+                urls.append(appResourcesURL.appendingPathComponent(bundleName, isDirectory: true))
+                urls.append(
+                    appResourcesURL
+                        .appendingPathComponent("Resources", isDirectory: true)
+                        .appendingPathComponent(bundleName, isDirectory: true))
+            }
+            urls.append(executableDirectoryURL.appendingPathComponent(bundleName, isDirectory: true))
+        }
 
         return self.deduplicated(urls)
     }

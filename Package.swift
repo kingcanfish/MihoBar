@@ -3,28 +3,28 @@
 import PackageDescription
 
 let package = Package(
-    name: "ClashBar",
+    name: "MihoBar",
     defaultLocalization: "zh-Hans",
     platforms: [
         .macOS(.v13),
     ],
     products: [
-        .executable(name: "ClashBar", targets: ["ClashBar"]),
-        .executable(name: "ClashBarProxyHelper", targets: ["ClashBarProxyHelper"]),
+        .executable(name: "MihoBar", targets: ["MihoBar"]),
+        .executable(name: "MihoBarProxyHelper", targets: ["MihoBarProxyHelper"]),
     ],
     targets: [
         .target(
             name: "ProxyHelperShared",
             path: "Sources/ProxyHelperShared"),
         .executableTarget(
-            name: "ClashBar",
+            name: "MihoBar",
             dependencies: ["ProxyHelperShared"],
             path: "Sources/ClashBar",
             resources: [
                 .process("Resources"),
             ]),
         .executableTarget(
-            name: "ClashBarProxyHelper",
+            name: "MihoBarProxyHelper",
             dependencies: ["ProxyHelperShared"],
             path: "Sources/ProxyHelper/Daemon"),
     ])

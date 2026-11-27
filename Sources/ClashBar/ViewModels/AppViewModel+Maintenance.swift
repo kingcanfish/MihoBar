@@ -251,7 +251,7 @@ extension AppViewModel {
     }
 
     var appReleaseIndexURL: URL? {
-        URL(string: "https://github.com/kingcanfish/ClashBar/releases")
+        URL(string: "https://github.com/kingcanfish/MihoBar/releases")
     }
 
     func refreshLatestAppRelease() async {

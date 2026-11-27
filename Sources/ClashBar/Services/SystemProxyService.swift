@@ -43,7 +43,7 @@ enum SystemProxyServiceError: LocalizedError {
             "Privileged helper not found in app bundle. Please rebuild and run the packaged app."
         case .helperRequiresInstallToApplications:
             "Privileged helper can only be installed from /Applications. " +
-                "Move ClashBar.app to /Applications and reopen it."
+                "Move MihoBar.app to /Applications and reopen it."
         case .helperNotRegistered:
             "Privileged helper is not installed."
         case .helperStartTimedOut:

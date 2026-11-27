@@ -98,13 +98,13 @@ export default function HomePage() {
           </h1>
 
           <p className="mt-6 max-w-lg text-pretty text-base leading-7 text-slate-400 sm:text-lg sm:leading-8">
-            ClashBar 基于 mihomo
-            构建，把配置导入、节点切换、系统代理与排障视图收进一个紧凑的原生面板——专注日常使用，而不是堆功能。
+            MihoBar 基于 mihomo
+            构建，把配置导入、节点搜索、多层协议栈、系统代理与排障视图收进一个紧凑的原生面板——专注日常使用，而不是堆功能。
           </p>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
             <a
-              href="https://github.com/Sitoi/ClashBar/releases"
+              href="https://github.com/kingcanfish/MihoBar/releases"
               className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-7 text-sm font-semibold text-slate-950 shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_12px_40px_-8px_rgba(56,189,248,0.45)] transition duration-200 hover:-translate-y-0.5 hover:bg-sky-50"
             >
               <Download className="size-4 transition group-hover:scale-110" />
@@ -112,7 +112,7 @@ export default function HomePage() {
             </a>
             <div className="flex gap-3">
               <a
-                href="https://github.com/Sitoi/ClashBar"
+                href="https://github.com/kingcanfish/MihoBar"
                 className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-white transition duration-200 hover:border-white/20 hover:bg-white/[0.07] sm:flex-none sm:px-6"
               >
                 GitHub
@@ -809,7 +809,7 @@ export default function HomePage() {
                 { label: "快速开始", href: "#quick-start" },
                 {
                   label: "下载",
-                  href: "https://github.com/Sitoi/ClashBar/releases",
+                  href: "https://github.com/kingcanfish/MihoBar/releases",
                   external: true,
                 },
               ]}
@@ -824,26 +824,21 @@ export default function HomePage() {
               ]}
             />
             <FooterCol
-              title="社区"
+              title="项目"
               links={[
                 {
                   label: "GitHub",
-                  href: "https://github.com/Sitoi/ClashBar",
+                  href: "https://github.com/kingcanfish/MihoBar",
                   external: true,
                 },
                 {
                   label: "Releases",
-                  href: "https://github.com/Sitoi/ClashBar/releases",
-                  external: true,
-                },
-                {
-                  label: "Telegram",
-                  href: "https://t.me/clashbars",
+                  href: "https://github.com/kingcanfish/MihoBar/releases",
                   external: true,
                 },
                 {
                   label: "问题反馈",
-                  href: "https://github.com/Sitoi/ClashBar/issues",
+                  href: "https://github.com/kingcanfish/MihoBar/issues",
                   external: true,
                 },
               ]}
@@ -852,7 +847,7 @@ export default function HomePage() {
         </div>
         <div className="border-t border-white/[0.04]">
           <p className="mx-auto max-w-[1200px] px-6 py-6 text-center text-xs text-slate-600 sm:px-8 sm:text-left">
-            © 2026 ClashBar. 开源协议为 GPL-3.0。
+            © 2026 MihoBar. 开源协议为 GPL-3.0。
           </p>
         </div>
       </footer>

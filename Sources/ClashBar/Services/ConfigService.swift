@@ -8,6 +8,10 @@ struct WorkingDirectoryManager {
     }
 
     var rootDirectoryURL: URL {
+        self.homeDirectory.appendingPathComponent("Library/Application Support/mihobar", isDirectory: true)
+    }
+
+    private var legacyRootDirectoryURL: URL {
         self.homeDirectory.appendingPathComponent("Library/Application Support/clashbar", isDirectory: true)
     }
 
@@ -36,12 +40,38 @@ struct WorkingDirectoryManager {
     }
 
     func bootstrapDirectories(fileManager: FileManager = .default) throws {
+        let shouldMigrateLegacy = !fileManager.fileExists(atPath: self.rootDirectoryURL.path)
+            && fileManager.fileExists(atPath: self.legacyRootDirectoryURL.path)
+
         try self.createDirectoryIfNeeded(self.rootDirectoryURL, fileManager: fileManager)
         try self.createDirectoryIfNeeded(self.configDirectoryURL, fileManager: fileManager)
         try self.createDirectoryIfNeeded(self.logsDirectoryURL, fileManager: fileManager)
         try self.createDirectoryIfNeeded(self.stateDirectoryURL, fileManager: fileManager)
         try self.createDirectoryIfNeeded(self.iconDirectoryURL, fileManager: fileManager)
         try self.createDirectoryIfNeeded(self.coreDirectoryURL, fileManager: fileManager)
+
+        if shouldMigrateLegacy {
+            self.migrateLegacyDataIfNeeded(fileManager: fileManager)
+        }
+    }
+
+    private func migrateLegacyDataIfNeeded(fileManager: FileManager) {
+        let subdirectories = ["config", "core", "proxies", "providers", "proxy_providers"]
+        for name in subdirectories {
+            let sourceDir = self.legacyRootDirectoryURL.appendingPathComponent(name, isDirectory: true)
+            guard fileManager.fileExists(atPath: sourceDir.path) else { continue }
+            let targetDir = self.rootDirectoryURL.appendingPathComponent(name, isDirectory: true)
+            try? fileManager.createDirectory(at: targetDir, withIntermediateDirectories: true)
+            let items = (try? fileManager.contentsOfDirectory(
+                at: sourceDir,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles])) ?? []
+            for item in items {
+                let destination = targetDir.appendingPathComponent(item.lastPathComponent)
+                guard !fileManager.fileExists(atPath: destination.path) else { continue }
+                try? fileManager.copyItem(at: item, to: destination)
+            }
+        }
     }
 
     func normalizeAndValidateWithinRoot(_ url: URL, mustBeDirectory: Bool? = nil) throws -> URL {

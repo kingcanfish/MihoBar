@@ -104,7 +104,9 @@ extension AppViewModel {
 
 extension AppViewModel {
     static func resolveBundledMihomoCoreFlag() -> Bool {
-        guard let value = Bundle.main.object(forInfoDictionaryKey: "ClashBarBundlesMihomoCore") else {
+        let value = Bundle.main.object(forInfoDictionaryKey: "MihoBarBundlesMihomoCore")
+            ?? Bundle.main.object(forInfoDictionaryKey: "ClashBarBundlesMihomoCore")
+        guard let value else {
             return true
         }
 
