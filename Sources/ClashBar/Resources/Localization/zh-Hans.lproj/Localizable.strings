@@ -24,7 +24,8 @@
 "ui.header.status.connection_failed" = "连接失败";
 
 "ui.action.stop" = "停止";
-"ui.action.quit" = "退出";
+"ui.action.quit" = "退出（含核心）";
+"ui.action.quit_client_only" = "仅退出客户端（保持核心运行）";
 "ui.action.test_latency" = "延迟测试";
 "ui.action.update_all_proxy_providers" = "全部更新";
 "ui.action.show_hidden_proxy_groups" = "显示 hidden 代理组";

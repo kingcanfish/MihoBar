@@ -139,6 +139,100 @@ struct SystemProxyService {
         }
     }
 
+    func ensureHelperReadyForCoreControl() async throws {
+        try await self.ensureHelperReadyForUse(installIfNeeded: true)
+    }
+
+    func terminateCoreProcessesBlocking(
+        binaryPath: String,
+        preferredPid: Int32 = 0,
+        timeout: TimeInterval = 4.0) -> Bool
+    {
+        guard ProxyHelperInstaller.installedHelperIsCurrent() else {
+            return false
+        }
+
+        final class BlockingCallState: @unchecked Sendable {
+            private let lock = NSLock()
+            private var completed = false
+            private var succeeded = false
+            private var connection: NSXPCConnection?
+
+            func attach(_ connection: NSXPCConnection) {
+                self.lock.lock()
+                if self.completed {
+                    self.lock.unlock()
+                    connection.invalidate()
+                    return
+                }
+                self.connection = connection
+                self.lock.unlock()
+            }
+
+            func finish(success: Bool, semaphore: DispatchSemaphore) {
+                self.lock.lock()
+                guard !self.completed else {
+                    self.lock.unlock()
+                    return
+                }
+                self.completed = true
+                self.succeeded = success
+                let activeConnection = self.connection
+                self.connection = nil
+                self.lock.unlock()
+
+                activeConnection?.invalidate()
+                semaphore.signal()
+            }
+
+            func cancelOnTimeout() {
+                self.lock.lock()
+                guard !self.completed else {
+                    self.lock.unlock()
+                    return
+                }
+                self.completed = true
+                let activeConnection = self.connection
+                self.connection = nil
+                self.lock.unlock()
+
+                activeConnection?.invalidate()
+            }
+
+            func didSucceed() -> Bool {
+                self.lock.lock()
+                defer { self.lock.unlock() }
+                return self.succeeded
+            }
+        }
+
+        let semaphore = DispatchSemaphore(value: 0)
+        let state = BlockingCallState()
+
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            let connection = self.makeConnection()
+            state.attach(connection)
+
+            guard let helper = connection.remoteObjectProxyWithErrorHandler({ _ in
+                state.finish(success: false, semaphore: semaphore)
+            }) as? ProxyHelperProtocol else {
+                state.finish(success: false, semaphore: semaphore)
+                return
+            }
+
+            helper.terminateCoreProcesses(binaryPath: binaryPath, preferredPid: preferredPid) { success, _ in
+                state.finish(success: success, semaphore: semaphore)
+            }
+        }
+
+        let waitResult = semaphore.wait(timeout: .now() + timeout)
+        if waitResult != .success {
+            state.cancelOnTimeout()
+            return false
+        }
+        return state.didSucceed()
+    }
+
     func readHelperHealthSnapshot() async -> SystemProxyHelperHealthSnapshot {
         var processRunning = (try? self.isHelperProcessRunning()) ?? false
         guard ProxyHelperInstaller.installedHelperIsCurrent() else {

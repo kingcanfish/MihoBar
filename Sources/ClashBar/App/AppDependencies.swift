@@ -17,7 +17,14 @@ struct AppDependencies {
 
     static var live: AppDependencies {
         let workingDirectoryManager = WorkingDirectoryManager()
-        let processManager = MihomoProcessManager(workingDirectoryManager: workingDirectoryManager)
+        let systemProxyService = SystemProxyService()
+        let processManager = MihomoProcessManager(
+            workingDirectoryManager: workingDirectoryManager,
+            privilegedTerminationHandler: { binaryPath, preferredPid in
+                systemProxyService.terminateCoreProcessesBlocking(
+                    binaryPath: binaryPath,
+                    preferredPid: preferredPid)
+            })
         let configManager = ConfigDirectoryManager(workingDirectoryManager: workingDirectoryManager)
         let configService = ConfigService(
             configManager: configManager,
@@ -38,7 +45,7 @@ struct AppDependencies {
         return AppDependencies(
             processManager: processManager,
             configService: configService,
-            systemProxyService: SystemProxyService(),
+            systemProxyService: systemProxyService,
             tunPermissionService: TunPermissionService(),
             launchAtLoginService: AppLaunchService(),
             workingDirectoryManager: workingDirectoryManager,

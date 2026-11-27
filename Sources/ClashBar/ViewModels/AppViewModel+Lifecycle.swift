@@ -103,6 +103,7 @@ extension AppViewModel {
             disableRuntimeTunBeforeStop: trigger == .networkLoss)
         self.cancelDeferredEditableSettingsOverlaySync()
         cancelProviderRefresh(reason: "stop requested")
+        await self.ensurePrivilegedHelperReadyForCoreTerminationIfNeeded()
         await self.processManager.stop()
         cancelPolling()
         statusText = "Stopped"
@@ -136,6 +137,7 @@ extension AppViewModel {
                 transitionKind: .restart,
                 disableRuntimeTunBeforeStop: false)
             let settingsOverlay = self.overlayApplyingPendingCoreFeatureRecovery(currentEditableSettingsSnapshot())
+            await self.ensurePrivilegedHelperReadyForCoreTerminationIfNeeded()
             _ = try await self.processManager.restart(configPath: configPath, controller: launchController)
             await self.completeCoreBootstrap(
                 configPath: configPath,
@@ -183,8 +185,12 @@ extension AppViewModel {
         self.applyAppAppearance()
     }
 
-    func quitApp() async {
-        self.prepareForTermination()
+    func quitApp(stopCore: Bool = true) async {
+        self.shouldStopCoreOnTermination = stopCore
+        if stopCore {
+            await self.ensurePrivilegedHelperReadyForCoreTerminationIfNeeded(allowWhenRemoteTarget: true)
+        }
+        self.prepareForTermination(recordSystemProxyState: stopCore)
         self.isPanelPresented = false
         for window in NSApplication.shared.windows {
             window.orderOut(nil)
@@ -193,10 +199,28 @@ extension AppViewModel {
     }
 
     func shutdownForTermination() {
-        self.prepareForTermination()
+        let shouldStopCore = self.shouldStopCoreOnTermination
+        self.prepareForTermination(recordSystemProxyState: shouldStopCore)
+        guard shouldStopCore else {
+            return
+        }
         self.systemProxyService.clearBlocking(timeout: 2.0)
-        if processManager.isRunning {
+        if self.processManager.isRunning || self.processManager.hasRunningManagedCoreProcess() {
             self.processManager.stopImmediately()
+        }
+    }
+
+    private func ensurePrivilegedHelperReadyForCoreTerminationIfNeeded(allowWhenRemoteTarget: Bool = false) async {
+        guard allowWhenRemoteTarget || !self.isRemoteTarget else { return }
+        guard self.processManager.isRunning || self.processManager.hasRunningManagedCoreProcess() else { return }
+        let managedBinaryPath = self.workingDirectoryManager.managedMihomoBinaryURL.path
+        guard self.tunPermissionService.hasRequiredPermissions(binaryPath: managedBinaryPath) else { return }
+        guard !ProxyHelperInstaller.installedHelperIsCurrent() else { return }
+
+        do {
+            try await self.systemProxyService.ensureHelperReadyForCoreControl()
+        } catch {
+            self.appendLog(level: "warning", message: error.localizedDescription)
         }
     }
 
@@ -234,8 +258,10 @@ extension AppViewModel {
         self.geoUpdateFeedbackClearTask = nil
     }
 
-    private func prepareForTermination() {
-        self.defaults.set(self.isSystemProxyEnabled, forKey: self.systemProxyEnabledOnQuitKey)
+    private func prepareForTermination(recordSystemProxyState: Bool = true) {
+        if recordSystemProxyState {
+            self.defaults.set(self.isSystemProxyEnabled, forKey: self.systemProxyEnabledOnQuitKey)
+        }
         self.cancelOwnedTasks()
         self.flushPendingMihomoLogsIfNeeded()
         self.clashbarLogStore?.flush()

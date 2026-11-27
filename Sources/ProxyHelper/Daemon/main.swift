@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import ProxyHelperShared
 import Security
@@ -6,6 +7,8 @@ import SystemConfiguration
 private enum ProxyHelperError: LocalizedError {
     case invalidHost
     case invalidPort
+    case invalidCoreBinaryPath
+    case coreProcessTerminationFailed(String)
     case missingPreferences
     case missingCurrentSet
     case noEnabledNetworkServices
@@ -17,6 +20,10 @@ private enum ProxyHelperError: LocalizedError {
             "Invalid proxy host"
         case .invalidPort:
             "Invalid proxy port"
+        case .invalidCoreBinaryPath:
+            "Invalid managed core binary path"
+        case let .coreProcessTerminationFailed(detail):
+            "Failed to terminate core process: \(detail)"
         case .missingPreferences:
             "Unable to access system network preferences"
         case .missingCurrentSet:
@@ -411,6 +418,130 @@ private final class SystemProxyConfigurator {
     }
 }
 
+private enum CoreProcessTerminator {
+    private static let allowedRelativeComponents = [
+        "Library",
+        "Application Support",
+        "mihobar",
+        "core",
+        "mihomo",
+    ]
+
+    static func terminate(binaryPath: String, preferredPid: Int32) throws {
+        let validatedPath = try self.validateManagedBinaryPath(binaryPath)
+        var targetPids: [Int32]
+        if preferredPid > 1 {
+            // When a specific PID is requested (e.g. a timed-out validation subprocess or tracked child),
+            // terminate only that PID after verifying its executable path so other live cores are untouched.
+            if self.processPath(for: preferredPid) == validatedPath {
+                targetPids = [preferredPid]
+            } else {
+                return
+            }
+        } else {
+            targetPids = self.findMatchingProcessIDs(binaryPath: validatedPath)
+        }
+
+        guard !targetPids.isEmpty else {
+            return
+        }
+
+        for pid in targetPids {
+            _ = Darwin.kill(pid, SIGTERM)
+        }
+
+        let gracefulDeadline = Date().addingTimeInterval(2.0)
+        while Date() < gracefulDeadline {
+            targetPids = targetPids.filter { self.isMatchingProcessAlive($0, expectedPath: validatedPath) }
+            if targetPids.isEmpty {
+                return
+            }
+            usleep(50_000)
+        }
+
+        for pid in targetPids where self.isMatchingProcessAlive(pid, expectedPath: validatedPath) {
+            _ = Darwin.kill(pid, SIGKILL)
+        }
+
+        let forceDeadline = Date().addingTimeInterval(0.6)
+        while Date() < forceDeadline {
+            targetPids = targetPids.filter { self.isMatchingProcessAlive($0, expectedPath: validatedPath) }
+            if targetPids.isEmpty {
+                return
+            }
+            usleep(50_000)
+        }
+
+        if !targetPids.isEmpty {
+            let pidsText = targetPids.map(String.init).joined(separator: ", ")
+            throw ProxyHelperError.coreProcessTerminationFailed("Processes still alive: \(pidsText)")
+        }
+    }
+
+    private static func validateManagedBinaryPath(_ rawPath: String) throws -> String {
+        let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.hasPrefix("/") else {
+            throw ProxyHelperError.invalidCoreBinaryPath
+        }
+        let url = URL(fileURLWithPath: trimmed)
+        guard !url.pathComponents.contains("..") else {
+            throw ProxyHelperError.invalidCoreBinaryPath
+        }
+        let resolvedURL = url.standardizedFileURL.resolvingSymlinksInPath()
+        let components = resolvedURL.pathComponents
+        // Strictly require `/Users/<single-username>/Library/Application Support/mihobar/core/mihomo`.
+        guard components.count == 3 + self.allowedRelativeComponents.count,
+              components[0] == "/",
+              components[1] == "Users",
+              !components[2].isEmpty,
+              components[2] != ".",
+              components[2] != "..",
+              Array(components.dropFirst(3)) == self.allowedRelativeComponents
+        else {
+            throw ProxyHelperError.invalidCoreBinaryPath
+        }
+        return resolvedURL.path
+    }
+
+    private static func findMatchingProcessIDs(binaryPath: String) -> [Int32] {
+        let byteCount = proc_listallpids(nil, 0)
+        guard byteCount > 0 else { return [] }
+
+        let capacity = Int(byteCount) / MemoryLayout<pid_t>.stride + 64
+        var pids = [pid_t](repeating: 0, count: capacity)
+        let filledBytes = pids.withUnsafeMutableBufferPointer { buffer in
+            proc_listallpids(buffer.baseAddress, Int32(buffer.count * MemoryLayout<pid_t>.stride))
+        }
+        guard filledBytes > 0 else { return [] }
+
+        let count = Int(filledBytes) / MemoryLayout<pid_t>.stride
+        var matches: [Int32] = []
+        for index in 0..<min(count, pids.count) {
+            let pid = pids[index]
+            guard pid > 1 else { continue }
+            if self.processPath(for: pid) == binaryPath {
+                matches.append(pid)
+            }
+        }
+        return matches
+    }
+
+    private static func isMatchingProcessAlive(_ pid: Int32, expectedPath: String) -> Bool {
+        guard Darwin.kill(pid, 0) == 0 || errno == EPERM else {
+            return false
+        }
+        return self.processPath(for: pid) == expectedPath
+    }
+
+    private static func processPath(for pid: Int32) -> String? {
+        var buffer = [UInt8](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        guard length > 0 else { return nil }
+        let raw = String(decoding: buffer.prefix(Int(length)), as: UTF8.self)
+        return URL(fileURLWithPath: raw).standardizedFileURL.resolvingSymlinksInPath().path
+    }
+}
+
 private final class ProxyHelperService: NSObject, ProxyHelperProtocol {
     private let configurator = SystemProxyConfigurator()
 
@@ -496,6 +627,19 @@ private final class ProxyHelperService: NSObject, ProxyHelperProtocol {
         do {
             let exceptions = serializedExceptions.components(separatedBy: .newlines)
             try self.configurator.setSystemProxyExceptions(exceptions)
+            completion(true, nil)
+        } catch {
+            completion(false, error.localizedDescription)
+        }
+    }
+
+    func terminateCoreProcesses(
+        binaryPath: String,
+        preferredPid: Int32,
+        completion: @escaping (Bool, String?) -> Void)
+    {
+        do {
+            try CoreProcessTerminator.terminate(binaryPath: binaryPath, preferredPid: preferredPid)
             completion(true, nil)
         } catch {
             completion(false, error.localizedDescription)

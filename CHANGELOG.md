@@ -1,3 +1,19 @@
+## v0.5.2
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.2-10B981?style=flat-square)
+
+> 扩展特权 Helper 支持安全终止高权限核心进程，解决开启 TUN 权限后停止或退出无法关闭核心的问题；右上角新增「仅退出客户端（保持核心运行）」按钮，满足后台常驻需求。
+
+### 📝 更新日志 (Changelog)
+
+**✨ 新功能与修复 (Features & Fixes)**
+
+- ![New](https://img.shields.io/badge/New-10B981?style=flat-square) **新增「仅退出客户端」按钮**：面板右上角新增独立退出按钮，支持仅关闭菜单栏客户端界面，保持核心进程与代理服务继续在后台运行；原电源按钮则用于「退出（含核心）」。
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **修复 TUN 权限下无法停止/退出核心**：特权 Helper（`com.mihobar.helper` v3）新增受路径白名单保护的核心进程终止能力；当普通信号返回 `EPERM` 时自动交由 Helper 优雅停止受管核心，并兼容清理此前分离运行在后台的受管核心进程。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **头部按钮排布与边界加固**：精准隔离校验子进程与正式核心的终止范围，优化 XPC 阻塞超时释放逻辑，并将顶部功能图标微调为紧凑尺寸以保留充足标题空间。
+
+---
+
 ## v0.5.1
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.1-10B981?style=flat-square)

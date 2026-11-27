@@ -70,7 +70,7 @@ struct MenuBarHeaderView: TranslatingView {
                     self.appViewModel.isPinned ? "pin.fill" : "pin",
                     label: self.appViewModel.isPinned ? self.tr("ui.action.unpin") : self.tr("ui.action.pin"),
                     isOn: self.appViewModel.isPinned,
-                    size: 28)
+                    size: 26)
                 {
                     self.appViewModel.togglePinned()
                 }
@@ -78,7 +78,7 @@ struct MenuBarHeaderView: TranslatingView {
                 self.compactTopIcon(
                     "arrow.clockwise",
                     label: self.appViewModel.primaryCoreActionLabel,
-                    size: 28)
+                    size: 26)
                 {
                     await self.appViewModel.performPrimaryCoreAction()
                 }
@@ -88,7 +88,7 @@ struct MenuBarHeaderView: TranslatingView {
                     self.appViewModel.isRuntimeRunning ? "stop.fill" : "play.fill",
                     label: self.appViewModel.isRuntimeRunning ? self.tr("ui.action.stop") : self
                         .tr("app.primary.start"),
-                    size: 28)
+                    size: 26)
                 {
                     if self.appViewModel.isRuntimeRunning {
                         await self.appViewModel.stopCore()
@@ -98,8 +98,16 @@ struct MenuBarHeaderView: TranslatingView {
                 }
                 .disabled(self.appViewModel.isRemoteTarget || self.appViewModel.isCoreActionProcessing)
 
-                self.compactTopIcon("power", label: self.tr("ui.action.quit"), warning: true, size: 28) {
-                    await self.appViewModel.quitApp()
+                self.compactTopIcon(
+                    "rectangle.portrait.and.arrow.right",
+                    label: self.tr("ui.action.quit_client_only"),
+                    size: 26)
+                {
+                    await self.appViewModel.quitApp(stopCore: false)
+                }
+
+                self.compactTopIcon("power", label: self.tr("ui.action.quit"), warning: true, size: 26) {
+                    await self.appViewModel.quitApp(stopCore: true)
                 }
             }
         }

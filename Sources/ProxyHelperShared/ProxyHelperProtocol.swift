@@ -8,7 +8,7 @@ public enum ProxyHelperConstants {
     public static let installedHelperPath = "/Library/PrivilegedHelperTools/com.mihobar.helper"
     public static let installedPlistPath = "/Library/LaunchDaemons/com.mihobar.helper.plist"
     public static let installedVersionPath = "/Library/PrivilegedHelperTools/com.mihobar.helper.version"
-    public static let helperVersion = 2
+    public static let helperVersion = 3
     public static let allowedClientBundleIdentifier = "com.mihobar"
     public static let allowedClientRequirement = "identifier \"\(allowedClientBundleIdentifier)\""
 }
@@ -33,4 +33,8 @@ public protocol ProxyHelperProtocol {
         completion: @escaping (Bool, Bool, String?) -> Void)
     func getSystemProxyExceptions(completion: @escaping (Bool, String?, String?) -> Void)
     func setSystemProxyExceptions(serializedExceptions: String, completion: @escaping (Bool, String?) -> Void)
+    func terminateCoreProcesses(
+        binaryPath: String,
+        preferredPid: Int32,
+        completion: @escaping (Bool, String?) -> Void)
 }

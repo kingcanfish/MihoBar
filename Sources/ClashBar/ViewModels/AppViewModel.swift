@@ -487,6 +487,7 @@ final class AppViewModel: ObservableObject {
     let initialNoCoreSetupGuideShownKey = "clashbar.core.install.guide.shown.v1"
     let bundlesMihomoCore: Bool
     var didPresentInitialNoCoreSetupGuide = false
+    var shouldStopCoreOnTermination = true
 
     init(dependencies: AppDependencies) {
         self.processManager = dependencies.processManager

@@ -12,6 +12,7 @@ protocol MihomoControlling: AnyObject, Sendable {
     var status: CoreLifecycleStatus { get }
     var isRunning: Bool { get }
     var detectedBinaryPath: String? { get }
+    func hasRunningManagedCoreProcess() -> Bool
     func validateConfigAsync(configPath: String) async throws
     @discardableResult
     func startAsync(configPath: String, controller: String) async throws -> CoreLifecycleStatus
@@ -29,6 +30,10 @@ protocol MihomoControlling: AnyObject, Sendable {
 }
 
 extension MihomoControlling {
+    func hasRunningManagedCoreProcess() -> Bool {
+        self.isRunning
+    }
+
     func validateConfig(configPath: String) async throws {
         try await self.validateConfigAsync(configPath: configPath)
     }
@@ -168,6 +173,8 @@ private final class ProcessOutputBox: @unchecked Sendable {
 }
 
 final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
+    typealias PrivilegedCoreTerminationHandler = @Sendable (_ binaryPath: String, _ preferredPid: Int32) -> Bool
+
     private(set) var status: CoreLifecycleStatus = .stopped
     private var process: Process?
     private var stdoutHandle: FileHandle?
@@ -179,6 +186,7 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
     private let lifecycleQueue: DispatchQueue
     private let validationQueue: DispatchQueue
     private let configValidationTimeout: TimeInterval
+    private let privilegedTerminationHandler: PrivilegedCoreTerminationHandler?
 
     var onLog: ((String) -> Void)?
     var onTermination: ((Int32) -> Void)?
@@ -193,12 +201,20 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
         }
     }
 
+    func hasRunningManagedCoreProcess() -> Bool {
+        if self.isRunning {
+            return true
+        }
+        return !self.findManagedCoreProcessIDs().isEmpty
+    }
+
     init(
         workingDirectoryManager: WorkingDirectoryManager = WorkingDirectoryManager(),
         fileManager: FileManager = .default,
         configValidationTimeout: TimeInterval = 10,
         lifecycleQueue: DispatchQueue? = nil,
-        validationQueue: DispatchQueue? = nil)
+        validationQueue: DispatchQueue? = nil,
+        privilegedTerminationHandler: PrivilegedCoreTerminationHandler? = nil)
     {
         self.workingDirectoryManager = workingDirectoryManager
         self.fileManager = fileManager
@@ -207,6 +223,7 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
             ?? DispatchQueue(label: "com.clashbar.mihomo-process.operations", qos: .userInitiated)
         self.validationQueue = validationQueue
             ?? DispatchQueue(label: "com.clashbar.mihomo-process.validation", qos: .userInitiated)
+        self.privilegedTerminationHandler = privilegedTerminationHandler
     }
 
     deinit {
@@ -244,9 +261,13 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
         let didExit = self.waitForProcessExit(proc, timeout: self.configValidationTimeout)
         if !didExit {
             self.onLog?("[mihomo config test] timeout after \(self.normalizedValidationTimeoutSeconds())s")
-            proc.terminate()
-            if !self.waitForProcessExit(proc, timeout: 1.0) {
-                _ = Darwin.kill(proc.processIdentifier, SIGKILL)
+            if Darwin.kill(proc.processIdentifier, SIGTERM) != 0, errno == EPERM {
+                _ = self.privilegedTerminationHandler?(binary, proc.processIdentifier)
+                _ = self.waitForProcessExit(proc, timeout: 1.0)
+            } else if !self.waitForProcessExit(proc, timeout: 1.0) {
+                if Darwin.kill(proc.processIdentifier, SIGKILL) != 0, errno == EPERM {
+                    _ = self.privilegedTerminationHandler?(binary, proc.processIdentifier)
+                }
                 _ = self.waitForProcessExit(proc, timeout: 0.5)
             }
         }
@@ -347,37 +368,127 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
     }
 
     func stop() {
+        let managedBinaryPath = self.workingDirectoryManager.managedMihomoBinaryURL.path
         let running: Process? = self.lock.withLock {
             self.intentionalStop = true
             return self.process
         }
 
-        guard let running else {
+        var privilegedFallbackFailed = false
+        if let running {
+            if running.isRunning {
+                let pid = running.processIdentifier
+                self.onLog?("[mihomo stop] terminate signal sent pid=\(pid)")
+                if Darwin.kill(pid, SIGTERM) != 0, errno == EPERM {
+                    self.onLog?("[mihomo stop] escalating to privileged helper for pid=\(pid)")
+                    let handled = self.privilegedTerminationHandler?(managedBinaryPath, pid) ?? false
+                    if !handled {
+                        privilegedFallbackFailed = true
+                        self.onLog?("[mihomo stop] privileged helper unavailable or failed for pid=\(pid)")
+                    } else {
+                        _ = self.waitForProcessExit(running, timeout: 1.5)
+                    }
+                } else if !self.waitForProcessExit(running, timeout: 2.0) {
+                    self.onLog?("[mihomo stop] force kill pid=\(pid)")
+                    if Darwin.kill(pid, SIGKILL) != 0, errno == EPERM {
+                        self.onLog?("[mihomo stop] escalating force kill to privileged helper for pid=\(pid)")
+                        let handled = self.privilegedTerminationHandler?(managedBinaryPath, pid) ?? false
+                        if !handled {
+                            privilegedFallbackFailed = true
+                            self.onLog?("[mihomo stop] privileged helper unavailable or failed for pid=\(pid)")
+                        }
+                    }
+                    _ = self.waitForProcessExit(running, timeout: 1.0)
+                }
+            }
+            self.handleProcessTermination(running, code: running.isRunning ? -1 : running.terminationStatus)
+        } else {
             self.lock.withLock {
                 self.status = .stopped
                 self.intentionalStop = false
                 self.releasePipeHandlesLocked()
             }
+        }
+
+        if !privilegedFallbackFailed {
+            self.terminateRemainingManagedCoreProcesses(binaryPath: managedBinaryPath)
+        }
+    }
+
+    private func terminateRemainingManagedCoreProcesses(binaryPath: String) {
+        let remainingPids = self.findManagedCoreProcessIDs(binaryPath: binaryPath)
+        guard !remainingPids.isEmpty else { return }
+
+        var needsPrivilegedTermination = false
+        for pid in remainingPids {
+            self.onLog?("[mihomo stop] terminating detached managed core pid=\(pid)")
+            if Darwin.kill(pid, SIGTERM) != 0, errno == EPERM {
+                needsPrivilegedTermination = true
+                break
+            }
+        }
+
+        if needsPrivilegedTermination {
+            self.onLog?("[mihomo stop] escalating detached core termination to privileged helper")
+            let handled = self.privilegedTerminationHandler?(binaryPath, 0) ?? false
+            if !handled {
+                self.onLog?("[mihomo stop] privileged helper unavailable or failed for detached core")
+            }
             return
         }
 
-        guard running.isRunning else {
-            self.handleProcessTermination(running, code: running.terminationStatus)
-            return
+        let deadline = Date().addingTimeInterval(2.0)
+        while Date() < deadline {
+            if self.findManagedCoreProcessIDs(binaryPath: binaryPath).isEmpty {
+                return
+            }
+            usleep(50_000)
         }
 
-        self.onLog?("[mihomo stop] terminate signal sent pid=\(running.processIdentifier)")
-        running.terminate()
-
-        if self.waitForProcessExit(running, timeout: 2.0) {
-            self.handleProcessTermination(running, code: running.terminationStatus)
-            return
+        let stubbornPids = self.findManagedCoreProcessIDs(binaryPath: binaryPath)
+        for pid in stubbornPids {
+            if Darwin.kill(pid, SIGKILL) != 0, errno == EPERM {
+                _ = self.privilegedTerminationHandler?(binaryPath, 0)
+                return
+            }
         }
+    }
 
-        self.onLog?("[mihomo stop] force kill pid=\(running.processIdentifier)")
-        _ = Darwin.kill(running.processIdentifier, SIGKILL)
-        _ = self.waitForProcessExit(running, timeout: 1.0)
-        self.handleProcessTermination(running, code: running.terminationStatus)
+    private func findManagedCoreProcessIDs(binaryPath: String? = nil) -> [Int32] {
+        let targetPath = URL(
+            fileURLWithPath: binaryPath ?? self.workingDirectoryManager.managedMihomoBinaryURL.path)
+            .standardizedFileURL
+            .resolvingSymlinksInPath()
+            .path
+
+        let byteCount = proc_listallpids(nil, 0)
+        guard byteCount > 0 else { return [] }
+
+        let capacity = Int(byteCount) / MemoryLayout<pid_t>.stride + 64
+        var pids = [pid_t](repeating: 0, count: capacity)
+        let filledBytes = pids.withUnsafeMutableBufferPointer { buffer in
+            proc_listallpids(buffer.baseAddress, Int32(buffer.count * MemoryLayout<pid_t>.stride))
+        }
+        guard filledBytes > 0 else { return [] }
+
+        let count = Int(filledBytes) / MemoryLayout<pid_t>.stride
+        var matches: [Int32] = []
+        var pathBuffer = [UInt8](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        for index in 0..<min(count, pids.count) {
+            let pid = pids[index]
+            guard pid > 1 else { continue }
+            let length = proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count))
+            guard length > 0 else { continue }
+            let rawPath = String(decoding: pathBuffer.prefix(Int(length)), as: UTF8.self)
+            let resolved = URL(fileURLWithPath: rawPath)
+                .standardizedFileURL
+                .resolvingSymlinksInPath()
+                .path
+            if resolved == targetPath {
+                matches.append(pid)
+            }
+        }
+        return matches
     }
 
     func stopAsync() async {

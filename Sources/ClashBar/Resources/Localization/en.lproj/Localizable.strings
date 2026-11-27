@@ -24,7 +24,8 @@
 "ui.header.status.connection_failed" = "Connection failed";
 
 "ui.action.stop" = "Stop";
-"ui.action.quit" = "Quit";
+"ui.action.quit" = "Quit & Stop Core";
+"ui.action.quit_client_only" = "Quit Client Only (Keep Core Running)";
 "ui.action.test_latency" = "Test Latency";
 "ui.action.update_all_proxy_providers" = "Update All Providers";
 "ui.action.show_hidden_proxy_groups" = "Show hidden proxy groups";
