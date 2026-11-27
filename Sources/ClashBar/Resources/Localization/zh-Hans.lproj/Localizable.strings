@@ -361,6 +361,9 @@
 "log.geo_update.updated" = "Geo 数据库更新成功";
 "log.geo_update.failed" = "Geo 数据库更新失败: %@";
 "log.config.validate_failed" = "配置校验失败（%@）: %@";
+"log.geo.mirror_downloading" = "正在通过国内镜像下载缺失的 GEO 资源（%@）...";
+"log.geo.mirror_downloaded" = "GEO 资源已通过镜像下载完成（%@ ← %@）";
+"log.geo.mirror_failed" = "GEO 资源镜像下载失败（%@），将继续尝试默认校验。";
 "log.system_proxy.toggled" = "系统代理%@";
 "log.system_proxy.enabled" = "已开启";
 "log.system_proxy.disabled" = "已关闭";

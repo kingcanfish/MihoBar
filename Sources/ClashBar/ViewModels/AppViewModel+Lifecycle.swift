@@ -261,12 +261,50 @@ extension AppViewModel {
 
     @discardableResult
     func validateConfigBeforeCoreLaunch(configPath: String) async -> Bool {
+        let workingDirectoryURL = GeoDataService.resolveWorkingDirectoryURL(configPath: configPath)
+        let preflightAssets = GeoDataService.requiredAssetsForPreflight(
+            configPath: configPath,
+            workingDirectoryURL: workingDirectoryURL)
+        if !preflightAssets.isEmpty {
+            _ = await self.downloadMissingGeoAssets(preflightAssets, to: workingDirectoryURL)
+        }
+
         guard let details = await self.configValidationFailureDetails(configPath: configPath) else {
             return true
         }
 
+        if Self.validationFailureLooksGeoRelated(details) {
+            let fallbackAssets = GeoDataService.inferredMissingAssets(
+                fromValidationDetails: details,
+                workingDirectoryURL: workingDirectoryURL)
+            if !fallbackAssets.isEmpty,
+               await self.downloadMissingGeoAssets(fallbackAssets, to: workingDirectoryURL)
+            {
+                if let retryDetails = await self.configValidationFailureDetails(configPath: configPath) {
+                    self.handleConfigValidationFailure(configPath: configPath, details: retryDetails)
+                    return false
+                }
+                return true
+            }
+        }
+
         self.handleConfigValidationFailure(configPath: configPath, details: details)
         return false
+    }
+
+    private func downloadMissingGeoAssets(_ assets: [GeoDataAsset], to workingDirectoryURL: URL) async -> Bool {
+        var downloadedAny = false
+        for asset in assets {
+            self.appendLog(level: "info", message: self.tr("log.geo.mirror_downloading", asset.fileName))
+            if let sourceURL = await GeoDataService.downloadAsset(asset, to: workingDirectoryURL) {
+                downloadedAny = true
+                let host = sourceURL.host ?? sourceURL.absoluteString
+                self.appendLog(level: "info", message: self.tr("log.geo.mirror_downloaded", asset.fileName, host))
+            } else {
+                self.appendLog(level: "warning", message: self.tr("log.geo.mirror_failed", asset.fileName))
+            }
+        }
+        return downloadedAny
     }
 
     func configValidationFailureDetails(configPath: String) async -> String? {

@@ -1,3 +1,19 @@
+## v0.5.1
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.1-10B981?style=flat-square)
+
+> 修复配置校验失败弹窗被菜单栏面板遮挡导致页面无响应的问题，新增 GEO 数据库国内 CDN 镜像自动兜底下载，并补全首次启动旧数据目录迁移。
+
+### 📝 更新日志 (Changelog)
+
+**🐛 问题修复与体验优化 (Fixes & Improvements)**
+
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **修复模态弹窗遮挡导致的页面卡死**：提升错误/提示类模态弹窗层级至菜单栏面板之上并主动前置显示，避免弹出后被主面板遮挡而阻断点击交互。
+- ![New](https://img.shields.io/badge/New-10B981?style=flat-square) **GEO 资源国内镜像自动兜底下载**：核心启动校验前自动检测缺失或损坏的 `geoip.metadb`、`GeoSite.dat`、`GeoIP.dat`、`Country.mmdb`、`ASN.mmdb`，优先通过国内可直连的 CDN 镜像源（`testingcf` / `fastly` / `gcore` / `cdn.jsdelivr.net`）原子化下载并在校验遇到 GEO 超时时自动补齐重试，避免首次无代理环境下校验超时卡住。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **补全旧目录迁移与自动回填**：迁移旧版数据时一并迁移根目录 GEO 数据库及规则集目录，若已存在残缺 GEO 文件则在启动时自动回填修复。
+
+---
+
 ## v0.5.0
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.0-10B981?style=flat-square)

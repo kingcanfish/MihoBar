@@ -359,6 +359,9 @@
 "log.geo_update.updated" = "Geo database updated successfully";
 "log.geo_update.failed" = "Geo database update failed: %@";
 "log.config.validate_failed" = "Config validation failed (%@): %@";
+"log.geo.mirror_downloading" = "Downloading missing GEO resource via mirror (%@)...";
+"log.geo.mirror_downloaded" = "Downloaded GEO resource via mirror (%@ <- %@)";
+"log.geo.mirror_failed" = "Failed to download GEO resource via mirror (%@); falling back to default validation.";
 "log.system_proxy.toggled" = "System proxy %@";
 "log.system_proxy.enabled" = "enabled";
 "log.system_proxy.disabled" = "disabled";

@@ -40,8 +40,8 @@ struct WorkingDirectoryManager {
     }
 
     func bootstrapDirectories(fileManager: FileManager = .default) throws {
-        let shouldMigrateLegacy = !fileManager.fileExists(atPath: self.rootDirectoryURL.path)
-            && fileManager.fileExists(atPath: self.legacyRootDirectoryURL.path)
+        let legacyExists = fileManager.fileExists(atPath: self.legacyRootDirectoryURL.path)
+        let shouldMigrateLegacy = !fileManager.fileExists(atPath: self.rootDirectoryURL.path) && legacyExists
 
         try self.createDirectoryIfNeeded(self.rootDirectoryURL, fileManager: fileManager)
         try self.createDirectoryIfNeeded(self.configDirectoryURL, fileManager: fileManager)
@@ -52,25 +52,82 @@ struct WorkingDirectoryManager {
 
         if shouldMigrateLegacy {
             self.migrateLegacyDataIfNeeded(fileManager: fileManager)
+        } else if legacyExists {
+            self.backfillLegacyGeoAndRuleAssetsIfNeeded(fileManager: fileManager)
         }
     }
 
     private func migrateLegacyDataIfNeeded(fileManager: FileManager) {
-        let subdirectories = ["config", "core", "proxies", "providers", "proxy_providers"]
-        for name in subdirectories {
-            let sourceDir = self.legacyRootDirectoryURL.appendingPathComponent(name, isDirectory: true)
-            guard fileManager.fileExists(atPath: sourceDir.path) else { continue }
-            let targetDir = self.rootDirectoryURL.appendingPathComponent(name, isDirectory: true)
-            try? fileManager.createDirectory(at: targetDir, withIntermediateDirectories: true)
-            let items = (try? fileManager.contentsOfDirectory(
-                at: sourceDir,
-                includingPropertiesForKeys: nil,
-                options: [.skipsHiddenFiles])) ?? []
-            for item in items {
-                let destination = targetDir.appendingPathComponent(item.lastPathComponent)
-                guard !fileManager.fileExists(atPath: destination.path) else { continue }
+        let skippedEntries: Set<String> = ["logs", "cache.db"]
+        let legacyItems = (try? fileManager.contentsOfDirectory(
+            at: self.legacyRootDirectoryURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles])) ?? []
+
+        for item in legacyItems {
+            let name = item.lastPathComponent
+            guard !skippedEntries.contains(name) else { continue }
+
+            let isDirectory = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            let destination = self.rootDirectoryURL.appendingPathComponent(name, isDirectory: isDirectory)
+            if isDirectory {
+                self.copyDirectoryContents(from: item, to: destination, fileManager: fileManager)
+            } else if !fileManager.fileExists(atPath: destination.path) {
                 try? fileManager.copyItem(at: item, to: destination)
             }
+        }
+    }
+
+    private func backfillLegacyGeoAndRuleAssetsIfNeeded(fileManager: FileManager) {
+        let geoExtensions: Set<String> = ["mmdb", "metadb", "dat"]
+        let minimumValidGeoBytes: Int64 = 512 * 1024
+        let ruleSubdirectories: Set<String> = ["ProxySet", "rule", "ruleset", "proxies", "providers", "proxy_providers"]
+
+        let legacyItems = (try? fileManager.contentsOfDirectory(
+            at: self.legacyRootDirectoryURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey],
+            options: [.skipsHiddenFiles])) ?? []
+
+        for item in legacyItems {
+            let name = item.lastPathComponent
+            let values = try? item.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+            let isDirectory = values?.isDirectory ?? false
+
+            if isDirectory {
+                guard ruleSubdirectories.contains(name) else { continue }
+                let destination = self.rootDirectoryURL.appendingPathComponent(name, isDirectory: true)
+                if !fileManager.fileExists(atPath: destination.path) {
+                    self.copyDirectoryContents(from: item, to: destination, fileManager: fileManager)
+                }
+                continue
+            }
+
+            let ext = item.pathExtension.lowercased()
+            guard geoExtensions.contains(ext) else { continue }
+            let legacySize = Int64(values?.fileSize ?? 0)
+            guard legacySize >= minimumValidGeoBytes else { continue }
+
+            let destination = self.rootDirectoryURL.appendingPathComponent(name, isDirectory: false)
+            if fileManager.fileExists(atPath: destination.path) {
+                let existingSize = ((try? fileManager.attributesOfItem(atPath: destination.path)[.size]) as? NSNumber)?
+                    .int64Value ?? 0
+                guard existingSize < minimumValidGeoBytes else { continue }
+                try? fileManager.removeItem(at: destination)
+            }
+            try? fileManager.copyItem(at: item, to: destination)
+        }
+    }
+
+    private func copyDirectoryContents(from sourceDir: URL, to targetDir: URL, fileManager: FileManager) {
+        try? fileManager.createDirectory(at: targetDir, withIntermediateDirectories: true)
+        let items = (try? fileManager.contentsOfDirectory(
+            at: sourceDir,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles])) ?? []
+        for item in items {
+            let destination = targetDir.appendingPathComponent(item.lastPathComponent)
+            guard !fileManager.fileExists(atPath: destination.path) else { continue }
+            try? fileManager.copyItem(at: item, to: destination)
         }
     }
 

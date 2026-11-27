@@ -7,8 +7,12 @@ extension AppViewModel {
     }
 
     func configureModalWindow(_ window: NSWindow) {
-        window.level = .statusBar
+        // Keep modal alerts strictly above the .statusBar menu-bar panel and side popovers
+        // so an app-modal dialog can never be hidden behind them and block interaction.
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
         window.collectionBehavior.insert(.moveToActiveSpace)
+        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
     }
 
     @discardableResult
@@ -27,6 +31,7 @@ extension AppViewModel {
             alert.addButton(withTitle: title)
         }
         configure?(alert)
+        alert.layout()
         self.prepareModalWindowPresentation()
         self.configureModalWindow(alert.window)
         return alert.runModal()
@@ -84,7 +89,7 @@ extension AppViewModel {
         }
     }
 
-    private static func validationFailureLooksGeoRelated(_ details: String) -> Bool {
+    static func validationFailureLooksGeoRelated(_ details: String) -> Bool {
         let lower = details.lowercased()
         let needles = [
             "geoip", "geosite", "mmdb", "geox-url", "geodata",
