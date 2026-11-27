@@ -1,3 +1,19 @@
+## v0.5.0
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.0-10B981?style=flat-square) ![Core](https://img.shields.io/badge/Core-Mihomo-6366f1?style=flat-square)
+
+> 项目正式更名为 **MihoBar**（`kingcanfish/MihoBar`），同步更新应用名称、构建产物、特权 Helper 标识、README 文档及 Homebrew Cask（`brew install --cask mihobar`）；首次启动支持自动迁移旧版 `clashbar` 目录下的配置与内核。
+
+### 📝 更新日志 (Changelog)
+
+**🚀 品牌与分发更新 (Rebrand & Distribution)**
+
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **全面更名为 MihoBar**：应用名称、可执行文件、Bundle ID（`com.mihobar`）、系统代理特权 Helper（`com.mihobar.helper`）、DMG 构建产物与更新检查接口统一迁移至 `MihoBar` / `kingcanfish/MihoBar`。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **无感迁移旧数据**：运行时数据目录切换为 `~/Library/Application Support/mihobar`，首次启动若检测到原 `clashbar` 目录存在，会自动复制原有配置、订阅缓存与 mihomo 内核，升级不丢失数据。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **文档与 Homebrew Cask 更新**：重写 README 与文档并移除原版跳转链接（仅在鸣谢中注明上游项目）；Homebrew Tap 新增 `mihobar` Cask，可通过 `brew install --cask mihobar` 安装升级。
+
+---
+
 ## v0.4.10
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.4.10-10B981?style=flat-square) ![Core](https://img.shields.io/badge/Core-Mihomo-6366f1?style=flat-square)
