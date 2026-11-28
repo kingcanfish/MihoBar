@@ -1,3 +1,25 @@
+## v0.5.5
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.5-10B981?style=flat-square)
+
+> 大幅优化面板与节点列表的滚动流畅度，修复节点搜索时弹窗意外关闭的问题。
+
+### 📝 更新日志 (Changelog)
+
+**🚀 优化改进 (Improvements)**
+
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **滚动更流畅**：面板不再随流量数据每秒整体重绘，代理页的分组列表与节点弹窗滚动时不再周期性卡顿。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **大节点分组打开更快**：节点弹窗改为按需加载，节点排序、协议栈信息与弹窗宽度不再重复计算，数百节点的分组也能顺畅浏览。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **规则与连接列表优化**：鼠标悬停只重绘当前行；按策略分组的规则列表改为按需加载，展开包含大量规则的策略不再卡顿。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **分组图标即时显示**：分组图标缓存为缩略图，再次打开面板时直接显示，不再先空白后出现。
+
+**🐞 修复问题 (Bug Fixes)**
+
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **搜索节点时弹窗不再意外关闭**：搜索筛选使节点弹窗变短后，即使鼠标落在弹窗之外，弹窗也会在搜索框有内容期间保持打开；可按 Esc 或选择节点关闭。
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **主面板关闭时同步关闭节点弹窗**：关闭主面板会一并收起已打开的节点弹窗。
+
+---
+
 ## v0.5.4
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.4-10B981?style=flat-square)
