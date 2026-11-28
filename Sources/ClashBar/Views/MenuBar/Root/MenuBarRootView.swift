@@ -102,6 +102,7 @@ struct MenuBarRootView: TranslatingView {
 
             ScrollView(.vertical) {
                 self.measuredTabContent(for: self.rootViewModel.currentTab)
+                    .rigidScrollEdges()
             }
             .scrollIndicators(.never)
             .frame(maxWidth: .infinity, alignment: .topLeading)

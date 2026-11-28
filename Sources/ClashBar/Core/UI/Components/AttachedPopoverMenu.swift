@@ -49,12 +49,17 @@ struct AttachedPopoverMenu<Label: View, Content: View>: View {
             self.isAnchorHovered = hovering
 
             if hovering, !self.suppressAutoOpen {
-                if self.shouldBuildPopoverContent {
+                if self.shouldBuildPopoverContent, !LiveScrollTracker.shared.isScrolling {
                     self.isPopoverRequested = true
                 } else {
                     self.popoverOpenTask?.cancel()
                     self.popoverOpenTask = Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 150_000_000)
+                        // Rows sliding under a resting pointer must not open popovers mid-scroll:
+                        // a panel appearing (and taking key focus) cuts the scroll gesture short.
+                        while !Task.isCancelled, LiveScrollTracker.shared.isScrolling {
+                            try? await Task.sleep(nanoseconds: 80_000_000)
+                        }
                         if !Task.isCancelled, self.isAnchorHovered, !self.suppressAutoOpen {
                             self.requestOpen()
                         }
@@ -69,6 +74,7 @@ struct AttachedPopoverMenu<Label: View, Content: View>: View {
                 self.suppressAutoOpen = false
             }
         }
+        .onAppear { _ = LiveScrollTracker.shared }
         .onDisappear {
             self.popoverOpenTask?.cancel()
             self.popoverOpenTask = nil
@@ -110,6 +116,7 @@ struct AttachedPopoverMenu<Label: View, Content: View>: View {
                                 self.dismissPopover()
                             }
                         }
+                        .rigidScrollEdges()
                     }
                     .scrollIndicators(.never)
                 } else {

@@ -31,5 +31,8 @@ enum ScrollIndicatorPolicy {
         scrollView.scrollerStyle = .overlay
         scrollView.verticalScroller?.isHidden = true
         scrollView.horizontalScroller?.isHidden = true
+        // Rigid edges: see `RigidScrollEdges`.
+        scrollView.verticalScrollElasticity = .none
+        scrollView.horizontalScrollElasticity = .none
     }
 }

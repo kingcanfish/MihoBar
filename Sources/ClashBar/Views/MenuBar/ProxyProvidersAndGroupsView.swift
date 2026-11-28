@@ -659,6 +659,7 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
                 ScrollView(.vertical) {
                     self.nodesListContent
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .rigidScrollEdges()
                         .reportHeight { height in
                             self.listContentHeight = height
                             self.publishPreferredHeight()
