@@ -326,6 +326,7 @@ final class StatusItemController: NSObject {
 
     @objc
     private func closePopover(_ sender: Any?) {
+        SideAttachedPopoverFocus.closeActive()
         self.panel.orderOut(sender)
         self.lockedPanelOriginX = nil
         self.panelStabilizationTask?.cancel()

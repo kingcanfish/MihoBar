@@ -274,6 +274,7 @@ private protocol SideAttachedPopoverManaging: AnyObject {
     func deactivateAndClose()
     func requestKeyFocus()
     func updatePreferredContentHeight(_ contentHeight: CGFloat)
+    func setHasPendingInput(_ hasPendingInput: Bool)
 }
 
 @MainActor
@@ -285,6 +286,17 @@ private enum SideAttachedPopoverRegistry {
 enum SideAttachedPopoverFocus {
     static func requestKeyFocus() {
         SideAttachedPopoverRegistry.activeCoordinator?.requestKeyFocus()
+    }
+
+    /// Tells the open side popover whether its content holds typed input (e.g. a search query);
+    /// while it does, moving the pointer away does not close the popover.
+    static func setHasPendingInput(_ hasPendingInput: Bool) {
+        SideAttachedPopoverRegistry.activeCoordinator?.setHasPendingInput(hasPendingInput)
+    }
+
+    /// Closes the open side popover, if any; called when the panel hosting its anchor goes away.
+    static func closeActive() {
+        SideAttachedPopoverRegistry.activeCoordinator?.deactivateAndClose()
     }
 
     static func updatePreferredContentHeight(_ contentHeight: CGFloat) {
@@ -366,6 +378,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         private let edgeOverlap: CGFloat = 1
         private let closeDebounce: TimeInterval = 0.10
         private var reportedVisible = false
+        private var hasPendingInput = false
 
         init(
             anchorHovered: Binding<Bool>,
@@ -500,12 +513,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
                 self.stopResignKeyObserver()
                 return
             }
-            if self.panelHovering {
-                self.cancelPendingClose()
-                return
-            }
-            let mouse = NSEvent.mouseLocation
-            if self.isMouseInActiveArea(mouse) {
+            if self.shouldStayOpen {
                 self.cancelPendingClose()
                 return
             }
@@ -527,6 +535,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
                 hostWindow.makeKey()
             }
             self.hasLockedVisibleFrame = false
+            self.hasPendingInput = false
             self.anchoredTopY = nil
             self.anchoredOriginX = nil
             self.anchoredWidth = nil
@@ -619,20 +628,29 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
                 guard let self else { return }
                 self.closeWorkItem = nil
 
-                guard self.panel.isVisible else { return }
-                if self.panelHovering {
-                    return
-                }
-
-                let mouse = NSEvent.mouseLocation
-                if self.isMouseInActiveArea(mouse) {
-                    return
-                }
-
+                guard self.panel.isVisible, !self.shouldStayOpen else { return }
                 self.closeNow()
             }
             self.closeWorkItem = work
             DispatchQueue.main.asyncAfter(deadline: .now() + self.closeDebounce, execute: work)
+        }
+
+        private var shouldStayOpen: Bool {
+            self.panelHovering || self.hasKeyboardFocus || self.isMouseInActiveArea(NSEvent.mouseLocation)
+        }
+
+        /// While the content has typed input in progress the pointer does not decide the panel's
+        /// lifetime: filtering shrinks the panel, which can leave the pointer outside. It then
+        /// closes on Escape, on losing key status, or together with the host panel.
+        private var hasKeyboardFocus: Bool {
+            self.hasPendingInput
+                && self.allowsKeyFocus
+                && self.panel.isKeyWindow
+                && self.hostWindow?.isVisible == true
+        }
+
+        func setHasPendingInput(_ hasPendingInput: Bool) {
+            self.hasPendingInput = hasPendingInput
         }
 
         private func cancelPendingClose() {

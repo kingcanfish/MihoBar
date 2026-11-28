@@ -673,6 +673,9 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
                 }
             }
         }
+        .onChange(of: self.searchText) { text in
+            SideAttachedPopoverFocus.setHasPendingInput(!text.isEmpty)
+        }
         .onExitCommand {
             if !self.searchText.isEmpty {
                 self.searchText = ""
