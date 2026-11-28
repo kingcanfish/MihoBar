@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import SwiftUI
 
@@ -218,12 +219,18 @@ final class AppViewModel: ObservableObject {
     @Published var launchAtLoginEnabled: Bool = false
     @Published var launchAtLoginErrorMessage: String?
     @Published var latestAppReleaseInfo: AppReleaseInfo?
-    @Published private(set) var menuBarDisplaySnapshot = MenuBarDisplay(
+    /// Deliberately not `@Published`: the speed lines change every second, and publishing them
+    /// through `objectWillChange` re-evaluated every panel view observing this model.
+    let menuBarDisplaySubject = CurrentValueSubject<MenuBarDisplay, Never>(MenuBarDisplay(
         mode: .iconOnly,
         symbolName: "bolt.slash.circle",
         speedLines: nil,
         isRunning: false,
-        isTunEnabled: false)
+        isTunEnabled: false))
+
+    var menuBarDisplaySnapshot: MenuBarDisplay {
+        self.menuBarDisplaySubject.value
+    }
 
     @Published var settingsAllowLan: Bool = false
     @Published var settingsIPv6: Bool = false
@@ -333,7 +340,7 @@ final class AppViewModel: ObservableObject {
     func refreshMenuBarDisplaySnapshotIfNeeded() {
         let next = self.computedMenuBarDisplay
         guard next != self.menuBarDisplaySnapshot else { return }
-        self.menuBarDisplaySnapshot = next
+        self.menuBarDisplaySubject.send(next)
     }
 
     var isRemoteTarget: Bool {

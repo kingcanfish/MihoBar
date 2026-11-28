@@ -39,8 +39,6 @@ struct ProxyTabView: TranslatingView {
 
     @EnvironmentObject var appViewModel: AppViewModel
     @EnvironmentObject var proxyStore: ProxyStore
-    @EnvironmentObject var trafficStore: TrafficStore
-    @EnvironmentObject var connectionsStore: ConnectionsStore
     @ObservedObject var rootViewModel: ProxyGroupsViewModel
 
     @AppStorage("clashbar.proxy.group.sort_nodes_by_latency") var sortGroupNodesByLatency: Bool = false
@@ -346,7 +344,7 @@ struct ProxyTabView: TranslatingView {
 
     var proxyTabBody: some View {
         VStack(alignment: .leading, spacing: T.space6) {
-            self.trafficOverview
+            ProxyTrafficOverviewView()
             self.proxyQuickRows
             if !self.proxyStore.sortedProxyProviderNames.isEmpty {
                 proxyProvidersSection
@@ -354,62 +352,6 @@ struct ProxyTabView: TranslatingView {
             proxyGroupsSection
         }
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    var trafficOverview: some View {
-        VStack(spacing: T.space4) {
-            HStack(spacing: T.space6) {
-                self.trafficRateMetric(
-                    symbol: "arrow.up",
-                    rate: ValueFormatter.speed(self.trafficStore.traffic.up),
-                    total: ValueFormatter.bytesOrDash(self.trafficStore.displayUpTotal),
-                    color: trafficUploadTint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                self.trafficRateMetric(
-                    symbol: "arrow.down",
-                    rate: ValueFormatter.speed(self.trafficStore.traffic.down),
-                    total: ValueFormatter.bytesOrDash(self.trafficStore.displayDownTotal),
-                    color: trafficDownloadTint)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-
-            TrafficSparklineView(
-                upValues: self.trafficStore.trafficHistoryUp,
-                downValues: self.trafficStore.trafficHistoryDown)
-                .frame(height: 30)
-
-            HStack(spacing: T.space8 + T.space6) {
-                Text("\(self.tr("ui.tab.connections")) \(self.connectionsStore.connectionsCount)")
-                Text(
-                    "\(self.tr("app.stream.label.memory")) \(ValueFormatter.bytesInteger(self.trafficStore.memory.inuse))")
-                Spacer(minLength: 0)
-            }
-            .font(.app(size: T.FontSize.caption))
-            .monospacedDigit()
-            .foregroundStyle(nativeSecondaryLabel)
-            .lineLimit(1)
-        }
-        .padding(.horizontal, T.space6)
-        .padding(.vertical, T.space4)
-        .groupedSection()
-    }
-
-    func trafficRateMetric(symbol: String, rate: String, total: String, color: Color) -> some View {
-        HStack(spacing: T.space4) {
-            Image(systemName: symbol)
-                .font(.system(size: T.FontSize.caption, weight: .bold))
-                .foregroundStyle(color)
-            Text(rate)
-                .font(.app(size: T.FontSize.callout, weight: .semibold))
-                .foregroundStyle(nativePrimaryLabel)
-            Text(total)
-                .font(.app(size: T.FontSize.caption))
-                .foregroundStyle(nativeSecondaryLabel)
-        }
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(T.minimumScale)
     }
 
     var proxyQuickRows: some View {

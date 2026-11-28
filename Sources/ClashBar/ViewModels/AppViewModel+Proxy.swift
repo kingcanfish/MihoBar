@@ -297,6 +297,10 @@ extension AppViewModel {
             return true
         }
         guard !self.groupLatencyLoading.isEmpty else { return false }
+        // Fast path: the row's own group is being tested (the row is one of its members).
+        if self.groupLatencyLoading.contains(group) {
+            return true
+        }
         return self.proxyGroups.contains { candidate in
             self.groupLatencyLoading.contains(candidate.name) && candidate.all.contains(node)
         }
@@ -407,7 +411,7 @@ extension AppViewModel {
         var seen = Set<String>()
         while seen.insert(current).inserted {
             chain.append(current)
-            guard let nested = self.proxyGroups.first(where: { $0.name == current }),
+            guard let nested = self.proxyStore.proxyGroupsByName[current],
                   !nested.all.isEmpty,
                   let next = nested.now?.trimmedNonEmpty
             else {

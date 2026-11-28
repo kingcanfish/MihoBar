@@ -140,11 +140,49 @@ extension EnvironmentValues {
     @Entry var proxyGroupIconCache: ProxyGroupIconCache = .unavailable
 }
 
+/// Decoded, downsampled icons keyed by URL. Rows read it synchronously, so reopening the panel
+/// shows icons at once, and scrolling never rescales a full-size source image.
+@MainActor
+enum ProxyGroupIconImageStore {
+    private static let cache: NSCache<NSURL, NSImage> = {
+        let cache = NSCache<NSURL, NSImage>()
+        cache.countLimit = 256
+        return cache
+    }()
+
+    /// Longest edge in pixels; icons render at row-icon size, well below this at 2x.
+    private nonisolated static let maxPixelSize = 64
+
+    static func image(for url: URL) -> NSImage? {
+        self.cache.object(forKey: url as NSURL)
+    }
+
+    static func store(_ image: NSImage, for url: URL) {
+        self.cache.setObject(image, forKey: url as NSURL)
+    }
+
+    nonisolated static func thumbnail(from data: Data) async -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: self.maxPixelSize,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+}
+
 struct ProxyGroupIconView: View {
     let url: URL
 
     @Environment(\.proxyGroupIconCache) private var iconCache
     @State private var nsImage: NSImage?
+
+    init(url: URL) {
+        self.url = url
+        self._nsImage = State(initialValue: ProxyGroupIconImageStore.image(for: url))
+    }
 
     var body: some View {
         ZStack {
@@ -157,11 +195,21 @@ struct ProxyGroupIconView: View {
             }
         }
         .task(id: self.url) {
-            guard let data = await self.iconCache.imageData(for: self.url) else {
+            if let cached = ProxyGroupIconImageStore.image(for: self.url) {
+                self.nsImage = cached
+                return
+            }
+            guard let data = await self.iconCache.imageData(for: self.url),
+                  let thumbnail = await ProxyGroupIconImageStore.thumbnail(from: data)
+            else {
                 self.nsImage = nil
                 return
             }
-            self.nsImage = NSImage(data: data)
+            let image = NSImage(
+                cgImage: thumbnail,
+                size: NSSize(width: thumbnail.width, height: thumbnail.height))
+            ProxyGroupIconImageStore.store(image, for: self.url)
+            self.nsImage = image
         }
     }
 }

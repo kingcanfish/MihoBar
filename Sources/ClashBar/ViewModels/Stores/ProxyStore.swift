@@ -5,7 +5,20 @@ import Foundation
 final class ProxyStore: ObservableObject {
     var proxyGroups: [ProxyGroup] = [] {
         willSet { self.publishChangeIfNeeded(current: self.proxyGroups, next: newValue) }
+        didSet {
+            guard oldValue != self.proxyGroups else { return }
+            self.proxyGroupsByName = Dictionary(
+                self.proxyGroups.map { ($0.name, $0) },
+                uniquingKeysWith: { first, _ in first })
+        }
     }
+
+    /// Name index for `proxyGroups`; row rendering resolves selection chains per node.
+    private(set) var proxyGroupsByName: [String: ProxyGroup] = [:]
+
+    /// Bumped whenever node type / dialer / protocol-stack metadata changes, so derived layout
+    /// (e.g. the node popover width) can be cached against it.
+    private(set) var nodeMetadataRevision = 0
 
     var groupLatencyLoading: Set<String> = [] {
         willSet { self.publishChangeIfNeeded(current: self.groupLatencyLoading, next: newValue) }
@@ -25,17 +38,32 @@ final class ProxyStore: ObservableObject {
 
     var proxyNodeTypes: [String: String] = [:] {
         willSet { self.publishChangeIfNeeded(current: self.proxyNodeTypes, next: newValue) }
+        didSet { self.bumpNodeMetadataRevisionIfNeeded(old: oldValue, new: self.proxyNodeTypes) }
     }
 
     var proxyNodeDialerProxies: [String: String] = [:] {
         willSet { self.publishChangeIfNeeded(current: self.proxyNodeDialerProxies, next: newValue) }
+        didSet { self.bumpNodeMetadataRevisionIfNeeded(old: oldValue, new: self.proxyNodeDialerProxies) }
     }
 
     var proxyNodeProtocolStacks: [String: [String]] = [:] {
         willSet { self.publishChangeIfNeeded(current: self.proxyNodeProtocolStacks, next: newValue) }
+        didSet { self.bumpNodeMetadataRevisionIfNeeded(old: oldValue, new: self.proxyNodeProtocolStacks) }
     }
 
+    /// Memoized `protocolLayers(for:)` results; rows, list height and width all ask per node.
+    private var protocolLayersCache: [String: [String]] = [:]
+
     func protocolLayers(for node: String) -> [String] {
+        if let cached = self.protocolLayersCache[node] {
+            return cached
+        }
+        let layers = self.resolveProtocolLayers(for: node)
+        self.protocolLayersCache[node] = layers
+        return layers
+    }
+
+    private func resolveProtocolLayers(for node: String) -> [String] {
         var layers = self.proxyNodeProtocolStacks[node] ?? []
         if layers.isEmpty {
             guard let typeText = self.proxyNodeTypes[node].trimmedNonEmpty else { return [] }
@@ -100,6 +128,12 @@ final class ProxyStore: ObservableObject {
 
     var isProxyProvidersRefreshing = false {
         willSet { self.publishChangeIfNeeded(current: self.isProxyProvidersRefreshing, next: newValue) }
+    }
+
+    private func bumpNodeMetadataRevisionIfNeeded<Value: Equatable>(old: Value, new: Value) {
+        guard old != new else { return }
+        self.nodeMetadataRevision &+= 1
+        self.protocolLayersCache.removeAll(keepingCapacity: true)
     }
 
     private func publishChangeIfNeeded<Value: Equatable>(current: Value, next: Value) {

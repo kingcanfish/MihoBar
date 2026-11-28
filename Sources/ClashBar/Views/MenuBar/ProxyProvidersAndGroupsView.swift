@@ -331,12 +331,13 @@ extension ProxyTabView {
             .padding(.vertical, rowVerticalPadding)
             .background(nativeHoverRowBackground(isHovered))
         } content: { dismiss in
-            let nodes = sortGroupNodesByLatency
-                ? self.sortedGroupNodes(group)
-                : self.defaultGroupNodes(group)
             ProxyGroupNodesPopoverContent(
                 groupName: group.name,
-                nodes: nodes,
+                nodes: {
+                    sortGroupNodesByLatency
+                        ? self.sortedGroupNodes(group)
+                        : self.defaultGroupNodes(group)
+                },
                 selectedNode: group.now,
                 locateSelectedLabel: tr("ui.action.locate_selected_node"),
                 searchPlaceholder: tr("ui.placeholder.search_nodes"),
@@ -345,6 +346,7 @@ extension ProxyTabView {
                 noMatchText: tr("ui.empty.proxy_nodes.no_match"),
                 nodeType: { proxyStore.proxyNodeTypes[$0].trimmedNonEmpty },
                 nodeProtocolLayers: { proxyStore.protocolLayers(for: $0) },
+                showsProtocolStack: showNodeProtocolStack,
                 dismiss: dismiss,
                 leading: {
                     if let iconURL {
@@ -394,6 +396,7 @@ extension ProxyTabView {
                             dismiss()
                             Task { await appViewModel.switchProxy(group: group.name, target: node) }
                         })
+                        .equatable()
                 })
         }
     }
@@ -401,6 +404,16 @@ extension ProxyTabView {
     /// Width of the node popover, sized up front from the longest node name so the popover opens
     /// at its final width (a width that settles after opening made it jump sideways).
     func nodePopoverContentWidth(_ group: ProxyGroup) -> CGFloat {
+        let key = NodePopoverWidthKey(
+            nodes: group.all,
+            showsProtocolStack: self.showNodeProtocolStack,
+            metadataRevision: proxyStore.nodeMetadataRevision)
+        return rootViewModel.nodePopoverWidth(group: group.name, key: key) {
+            self.measureNodePopoverContentWidth(group)
+        }
+    }
+
+    private func measureNodePopoverContentWidth(_ group: ProxyGroup) -> CGFloat {
         let nameFont = NSFont.systemFont(ofSize: T.FontSize.body, weight: .semibold)
         let typeFont = NSFont.systemFont(ofSize: T.FontSize.caption, weight: .medium)
         let stackFont = NSFont.systemFont(ofSize: 10, weight: .semibold)
@@ -509,16 +522,28 @@ extension ProxyTabView {
     }
 
     private func sortedNodes(names: [String], latencyForNode: (String) -> Int?) -> [String] {
-        let unique = self.orderedUniqueNames(names)
-        let sorted = unique.sorted { lhs, rhs in
-            let cmp = self.compareLatency(lhs: latencyForNode(lhs), rhs: latencyForNode(rhs), ascending: true)
+        // Resolve each latency once; the comparator would otherwise look it up per comparison.
+        var entries = self.orderedUniqueNames(names).map { (name: $0, latency: latencyForNode($0)) }
+        if appViewModel.hideUnavailableProxyNodes {
+            entries.removeAll { !self.isProxyNodeAvailable($0.latency) }
+        }
+        entries.sort { lhs, rhs in
+            let cmp = self.compareLatency(lhs: lhs.latency, rhs: rhs.latency, ascending: true)
             if cmp != .orderedSame {
                 return cmp == .orderedAscending
             }
-            return lhs.localizedStandardCompare(rhs) == .orderedAscending
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
         }
-        guard appViewModel.hideUnavailableProxyNodes else { return sorted }
-        return sorted.filter { self.isProxyNodeAvailable(latencyForNode($0)) }
+        return entries.map(\.name)
+    }
+}
+
+@MainActor
+private final class FrozenNodeList: ObservableObject {
+    let nodes: [String]
+
+    init(nodes: [String]) {
+        self.nodes = nodes
     }
 }
 
@@ -532,12 +557,20 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
     let noMatchText: String
     let nodeType: (String) -> String?
     let nodeProtocolLayers: (String) -> [String]
+    let showsProtocolStack: Bool
     let dismiss: () -> Void
     let leading: () -> Leading
     let trailing: () -> Trailing
     let row: (String) -> Row
 
-    @State private var frozenNodes: [String]
+    /// Resolved once when the popover opens: the order stays put while it is open. `StateObject`
+    /// evaluates its initial value lazily, so the (sorting) provider does not rerun per parent render.
+    @StateObject private var frozenNodeList: FrozenNodeList
+
+    private var frozenNodes: [String] {
+        self.frozenNodeList.nodes
+    }
+
     @State private var searchText: String = ""
     @State private var topChromeHeight: CGFloat = 0
     @State private var listContentHeight: CGFloat = 0
@@ -546,7 +579,7 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
 
     init(
         groupName: String,
-        nodes: [String],
+        nodes: @escaping () -> [String],
         selectedNode: String?,
         locateSelectedLabel: String,
         searchPlaceholder: String,
@@ -555,6 +588,7 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         noMatchText: String,
         nodeType: @escaping (String) -> String?,
         nodeProtocolLayers: @escaping (String) -> [String],
+        showsProtocolStack: Bool,
         dismiss: @escaping () -> Void,
         @ViewBuilder leading: @escaping () -> Leading,
         @ViewBuilder trailing: @escaping () -> Trailing,
@@ -569,11 +603,12 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         self.noMatchText = noMatchText
         self.nodeType = nodeType
         self.nodeProtocolLayers = nodeProtocolLayers
+        self.showsProtocolStack = showsProtocolStack
         self.dismiss = dismiss
         self.leading = leading
         self.trailing = trailing
         self.row = row
-        self._frozenNodes = State(initialValue: nodes)
+        self._frozenNodeList = StateObject(wrappedValue: FrozenNodeList(nodes: nodes()))
     }
 
     private var searchTokens: [Substring] {
@@ -768,17 +803,45 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
                 .padding(.horizontal, T.space6)
                 .padding(.vertical, T.space4)
         } else {
-            VStack(spacing: 0) {
+            // Lazy: large groups hold hundreds of rows. The total height is computed up front
+            // because a lazy stack only estimates it, and the popover sizes itself from this value.
+            LazyVStack(spacing: 0) {
                 ForEach(nodes, id: \.self) { node in
                     self.row(node)
                         .id(node)
                 }
             }
+            .frame(height: self.listHeight(for: nodes), alignment: .top)
+        }
+    }
+
+    private func listHeight(for nodes: [String]) -> CGFloat {
+        guard self.showsProtocolStack else {
+            return CGFloat(nodes.count) * ProxyGroupPopoverNodeItem.outerHeight(showsProtocolStackRow: false)
+        }
+        return nodes.reduce(0) { total, node in
+            total + ProxyGroupPopoverNodeItem.outerHeight(
+                showsProtocolStackRow: !self.nodeProtocolLayers(node).isEmpty)
         }
     }
 }
 
-private struct ProxyGroupPopoverNodeItem: View {
+private struct ProxyGroupPopoverNodeItem: View, Equatable {
+    /// Compares displayed data only. The closures are rebuilt on every parent render but always
+    /// target the same group/node, so unchanged rows can skip their body.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.title == rhs.title
+            && lhs.typeText == rhs.typeText
+            && lhs.protocolLayers == rhs.protocolLayers
+            && lhs.showProtocolStack == rhs.showProtocolStack
+            && lhs.delayText == rhs.delayText
+            && lhs.delaySamples == rhs.delaySamples
+            && lhs.delayColor == rhs.delayColor
+            && lhs.isTesting == rhs.isTesting
+            && lhs.selected == rhs.selected
+            && lhs.testLatencyLabel == rhs.testLatencyLabel
+    }
+
     let title: String
     let typeText: String?
     let protocolLayers: [String]
@@ -805,6 +868,13 @@ private struct ProxyGroupPopoverNodeItem: View {
 
     private var rowHeight: CGFloat {
         self.showsProtocolStackRow ? T.rowHeight : T.compactRowHeight
+    }
+
+    private static let verticalPadding: CGFloat = T.space1
+
+    /// Full height one row occupies in the list (content plus vertical padding).
+    static func outerHeight(showsProtocolStackRow: Bool) -> CGFloat {
+        (showsProtocolStackRow ? T.rowHeight : T.compactRowHeight) + self.verticalPadding * 2
     }
 
     var body: some View {
@@ -862,7 +932,7 @@ private struct ProxyGroupPopoverNodeItem: View {
         }
         .frame(height: self.rowHeight)
         .padding(.horizontal, T.space4)
-        .padding(.vertical, T.space1)
+        .padding(.vertical, Self.verticalPadding)
         .background(
             RoundedRectangle(cornerRadius: T.cornerRadius, style: .continuous)
                 .fill(self.rowBackground))

@@ -515,10 +515,6 @@ extension View {
         return self.nativeWarning.opacity(T.Opacity.solid)
     }
 
-    func nextHovered<V: Equatable>(current: V?, target: V, isHovering: Bool) -> V? {
-        isHovering ? target : (current == target ? nil : current)
-    }
-
     func machineStatusTint(_ status: MachineConnectionStatus) -> Color {
         switch status {
         case .unknown:
@@ -555,5 +551,18 @@ struct CompactAsyncIconButton: View {
         }
         .buttonStyle(self.style)
         .allowsHitTesting(!self.isLoading)
+    }
+}
+
+/// Keeps hover state inside the row, so a hover change re-renders that row only. Hover state held
+/// by the list's owner re-evaluates every row each time the pointer crosses one while scrolling.
+struct HoverTrackingRow<Content: View>: View {
+    @ViewBuilder let content: (_ isHovered: Bool) -> Content
+
+    @State private var isHovered = false
+
+    var body: some View {
+        self.content(self.isHovered)
+            .onHover { self.isHovered = $0 }
     }
 }

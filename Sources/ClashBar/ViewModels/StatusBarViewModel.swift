@@ -16,7 +16,7 @@ final class StatusBarViewModel: ObservableObject {
             formatter: session.compactMenuBarRate)
 
         self.cancellable = Publishers.CombineLatest(
-            session.$menuBarDisplaySnapshot.removeDuplicates(),
+            session.menuBarDisplaySubject.removeDuplicates(),
             session.trafficStore.trafficDidChange
                 .prepend(session.trafficStore.traffic)
                 .removeDuplicates())

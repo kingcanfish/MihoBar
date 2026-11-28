@@ -119,7 +119,6 @@ final class ConnectionsViewModel: ObservableObject {
     @Published var transportFilter: ConnectionsTransportFilter = .all
     @Published var sortKey: ConnectionsSortKey = .default
     @Published var sortDirection: ConnectionsSortDirection = .descending
-    @Published var hoveredConnectionID: String?
     /// While the pointer is over the list, rows keep their positions so the target does not jump away.
     @Published var isReorderingPaused = false
     @Published private(set) var visibleConnections: [ConnectionSummary] = []

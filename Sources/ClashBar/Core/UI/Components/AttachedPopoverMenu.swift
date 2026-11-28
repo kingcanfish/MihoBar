@@ -712,14 +712,14 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         }
 
         private func installTrackingAreaIfNeeded() {
+            // `.inVisibleRect` keeps the area in sync with the view, so one install is enough;
+            // `sync` runs on every anchor hover change and must stay cheap.
+            guard self.panelTrackingArea == nil else { return }
             let view = self.hostingController.view
-            if let panelTrackingArea {
-                view.removeTrackingArea(panelTrackingArea)
-            }
             let options: NSTrackingArea.Options = [.activeAlways, .mouseEnteredAndExited, .inVisibleRect]
             let tracking = NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil)
             view.addTrackingArea(tracking)
-            panelTrackingArea = tracking
+            self.panelTrackingArea = tracking
         }
 
         @objc(mouseEntered:)

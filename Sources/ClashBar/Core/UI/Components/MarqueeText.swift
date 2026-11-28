@@ -33,22 +33,30 @@ struct MarqueeText: View {
             .truncationMode(self.truncationMode)
             .opacity(self.isScrolling ? 0 : 1)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GeometryReader { proxy in
-                Color.clear
-                    .onAppear { self.containerWidth = proxy.size.width }
-                    .onChange(of: proxy.size.width) { self.containerWidth = $0 }
-            })
-            .overlay(alignment: .leading) {
-                // Measures the full single-line width without affecting layout.
-                Text(self.text)
-                    .font(self.font)
-                    .fixedSize()
-                    .hidden()
-                    .background(GeometryReader { proxy in
+            .background {
+                // Measurement views exist only while active: long lists hold hundreds of these
+                // rows, and at rest each one should cost a single `Text`.
+                if self.isActive {
+                    GeometryReader { proxy in
                         Color.clear
-                            .onAppear { self.textWidth = proxy.size.width }
-                            .onChange(of: proxy.size.width) { self.textWidth = $0 }
-                    })
+                            .onAppear { self.containerWidth = proxy.size.width }
+                            .onChange(of: proxy.size.width) { self.containerWidth = $0 }
+                    }
+                }
+            }
+            .overlay(alignment: .leading) {
+                if self.isActive {
+                    // Measures the full single-line width without affecting layout.
+                    Text(self.text)
+                        .font(self.font)
+                        .fixedSize()
+                        .hidden()
+                        .background(GeometryReader { proxy in
+                            Color.clear
+                                .onAppear { self.textWidth = proxy.size.width }
+                                .onChange(of: proxy.size.width) { self.textWidth = $0 }
+                        })
+                }
             }
             .overlay(alignment: .leading) {
                 if self.isScrolling {
