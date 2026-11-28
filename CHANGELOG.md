@@ -1,3 +1,18 @@
+## v0.5.4
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.4-10B981?style=flat-square)
+
+> 核心重启或配置重载后自动重测「自动选择」分组，避免订阅首个提示节点被短暂选中导致断流；启动自动测速不再清除手动固定的节点。
+
+### 📝 更新日志 (Changelog)
+
+**🐛 问题修复 (Fixes)**
+
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **重启与重载后自动重选最优节点**：核心重启、切换配置或订阅更新重载后，主动对未固定节点的自动选择（url-test）分组发起一次测速，立即按实测延迟重新选择节点，不再短暂停留在订阅首个提示节点上；启动时也会补测隐藏的自动选择分组。
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **保留手动固定的节点**：启动时的自动测速会跳过已手动固定节点的自动选择 / 故障转移分组，修复每次启动客户端后手动固定选择被清除的问题；手动点击「全部测速」行为不变。
+
+---
+
 ## v0.5.3
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.3-10B981?style=flat-square)
