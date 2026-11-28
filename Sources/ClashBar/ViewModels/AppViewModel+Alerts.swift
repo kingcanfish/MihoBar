@@ -34,6 +34,14 @@ extension AppViewModel {
         alert.layout()
         self.prepareModalWindowPresentation()
         self.configureModalWindow(alert.window)
+        // Starting the modal session can reset the window level, dropping the alert behind the
+        // open menu-bar panel; assert it again from inside the session.
+        let window = alert.window
+        RunLoop.main.perform(inModes: [.modalPanel]) {
+            MainActor.assumeIsolated {
+                self.configureModalWindow(window)
+            }
+        }
         return alert.runModal()
     }
 }
