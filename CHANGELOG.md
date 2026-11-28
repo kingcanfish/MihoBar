@@ -1,3 +1,25 @@
+## v0.5.6
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.6-10B981?style=flat-square)
+
+> 进一步提升列表滚动流畅度，修复滚动到边缘后无法反向滚动的问题；切换界面语言改为重启客户端生效，核心保持运行。
+
+### 📝 更新日志 (Changelog)
+
+**🚀 优化改进 (Improvements)**
+
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **规则列表滚动更流畅**：界面文案改为启动时一次性加载，不再在渲染每一行时重复查找资源，规则页及其他列表滚动更顺滑。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **切换语言改为重启客户端生效**：在设置中切换界面语言时会先确认，随后客户端自动重新打开；核心保持运行，网络连接不会中断。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **首次启动跟随系统语言**：未选择过界面语言时，默认使用系统语言。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **滚动时不再弹出节点弹窗**：滚动过程中分组行经过鼠标位置不会触发弹窗，停止滚动后才会弹出。
+
+**🐞 修复问题 (Bug Fixes)**
+
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **滚动到边缘后无法反向滚动**：修复用触控板滚动到列表顶部或底部后，不松手反向滚动没有反应的问题。
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **提示框被面板遮挡**：修复面板打开时弹出的提示框可能显示在面板后方的问题。
+
+---
+
 ## v0.5.5
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.5-10B981?style=flat-square)
