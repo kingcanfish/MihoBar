@@ -1,3 +1,17 @@
+## v0.5.3
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.3-10B981?style=flat-square)
+
+> 代理组节点列表新增「定位当前节点」按钮，节点较多或搜索筛选后也能一键滚动到当前选中的节点。
+
+### 📝 更新日志 (Changelog)
+
+**✨ 新功能 (Features)**
+
+- ![New](https://img.shields.io/badge/New-10B981?style=flat-square) **一键定位当前节点**：代理组节点弹窗标题栏新增定位按钮，点击后平滑滚动到当前选中节点并居中展示；若搜索筛选隐藏了该节点，会自动清空搜索后定位，方便在长节点列表中快速回到当前线路。
+
+---
+
 ## v0.5.2
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.2-10B981?style=flat-square)
