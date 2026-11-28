@@ -127,13 +127,14 @@ struct RulesTabView: TranslatingView {
     }
 
     var rulesPolicyMenu: some View {
-        self.compactSelectionMenu(.init(
-            selection: self.viewModel.policyFilter,
-            options: self.viewModel.output.policyOptions,
-            symbol: "arrow.triangle.branch",
-            helpText: self.tr("ui.rules.filter.policy"),
-            optionTitle: { $0.isAll ? self.tr("ui.rules.policy.all") : $0.name },
-            onSelect: { self.viewModel.policyFilter = $0 }),
+        self.compactSelectionMenu(
+            .init(
+                selection: self.viewModel.policyFilter,
+                options: self.viewModel.output.policyOptions,
+                symbol: "arrow.triangle.branch",
+                helpText: self.tr("ui.rules.filter.policy"),
+                optionTitle: { $0.isAll ? self.tr("ui.rules.policy.all") : $0.name },
+                onSelect: { self.viewModel.policyFilter = $0 }),
             maxTitleWidth: 120)
     }
 

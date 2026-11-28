@@ -3,8 +3,8 @@ import Foundation
 @MainActor
 extension AppViewModel {
     func startConfigDirectoryMonitoringIfNeeded() {
-        guard self.configDirectoryMonitor == nil else { return }
-        guard let directoryURL = self.ensureConfigDirectoryAvailable() else { return }
+        guard self.configDirectoryMonitor == nil,
+              let directoryURL = self.ensureConfigDirectoryAvailable() else { return }
 
         _ = self.configService.reloadConfigs()
         self.configFileSignatureSnapshot = Self.configFileSignatureSnapshot(for: self.configService.availableConfigs)

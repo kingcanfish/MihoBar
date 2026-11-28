@@ -141,7 +141,7 @@ enum ProxyProtocolStackParser {
         overrideDialerProxy: String? = nil,
         into stacks: inout [String: [String]])
     {
-        guard let providerText = Self.readUTF8Text(at: url) else { return }
+        guard let providerText = readUTF8Text(at: url) else { return }
         let yamlEntries = self.parseYAMLProxiesSection(from: providerText, allowTopLevelSequence: true)
         if !yamlEntries.isEmpty {
             for entry in yamlEntries {
@@ -214,12 +214,11 @@ enum ProxyProtocolStackParser {
             self.appendUniqueLayer(transport, to: &layers)
         }
 
-        if lowerType == "ss" || lowerType == "shadowsocks" {
-            if let cipher = entry.fields["cipher"]?.trimmedNonEmpty,
-               cipher.caseInsensitiveCompare("none") != .orderedSame
-            {
-                self.appendUniqueLayer(cipher, to: &layers)
-            }
+        if lowerType == "ss" || lowerType == "shadowsocks",
+           let cipher = entry.fields["cipher"]?.trimmedNonEmpty,
+           cipher.caseInsensitiveCompare("none") != .orderedSame
+        {
+            self.appendUniqueLayer(cipher, to: &layers)
         }
 
         for pluginLayer in self.resolvePluginAndObfsLayers(entry: entry) {
@@ -271,16 +270,27 @@ enum ProxyProtocolStackParser {
     }
 
     private static func resolveTransportLayer(entry: RawProxyEntry, lowerType: String) -> String? {
-        if let rawNetwork = entry.fields["network"]?.trimmedNonEmpty {
-            if let explicit = self.normalizedTransportName(rawNetwork, includeTCP: true) {
-                return explicit
-            }
+        if let rawNetwork = entry.fields["network"]?.trimmedNonEmpty, let explicit = self.normalizedTransportName(
+            rawNetwork,
+            includeTCP: true)
+        {
+            return explicit
         }
-        if entry.nestedFields["ws-opts"] != nil { return "WS" }
-        if entry.nestedFields["grpc-opts"] != nil { return "gRPC" }
-        if entry.nestedFields["h2-opts"] != nil { return "H2" }
-        if entry.nestedFields["http-opts"] != nil { return "HTTP" }
-        if entry.nestedFields["xhttp-opts"] != nil || entry.nestedFields["splithttp-opts"] != nil { return "XHTTP" }
+        if entry.nestedFields["ws-opts"] != nil {
+            return "WS"
+        }
+        if entry.nestedFields["grpc-opts"] != nil {
+            return "gRPC"
+        }
+        if entry.nestedFields["h2-opts"] != nil {
+            return "H2"
+        }
+        if entry.nestedFields["http-opts"] != nil {
+            return "HTTP"
+        }
+        if entry.nestedFields["xhttp-opts"] != nil || entry.nestedFields["splithttp-opts"] != nil {
+            return "XHTTP"
+        }
 
         switch lowerType {
         case "vless", "vmess", "trojan":
@@ -361,8 +371,8 @@ enum ProxyProtocolStackParser {
     }
 
     private static func appendUniqueLayer(_ layer: String, to layers: inout [String]) {
-        guard let cleaned = layer.trimmedNonEmpty else { return }
-        guard !layers.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) else { return }
+        guard let cleaned = layer.trimmedNonEmpty,
+              !layers.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) else { return }
         layers.append(cleaned)
     }
 
@@ -430,8 +440,8 @@ enum ProxyProtocolStackParser {
     }
 
     private static func readUTF8Text(at url: URL) -> String? {
-        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
-        guard var text = String(data: data, encoding: .utf8) else { return nil }
+        guard let data = try? Data(contentsOf: url), !data.isEmpty,
+              var text = String(data: data, encoding: .utf8) else { return nil }
         if text.hasPrefix("\u{FEFF}") {
             text.removeFirst()
         }
@@ -476,7 +486,9 @@ enum ProxyProtocolStackParser {
 
             let stripped = self.stripYAMLComment(from: line)
             let trimmed = stripped.trimmed
-            if trimmed.isEmpty { continue }
+            if trimmed.isEmpty {
+                continue
+            }
 
             let indent = self.leadingSpaceCount(in: line)
             let isListMarker = trimmed == "-" || trimmed.hasPrefix("- ")
@@ -573,7 +585,9 @@ enum ProxyProtocolStackParser {
     private static func startsWithYAMLSequence(_ lines: [String]) -> Bool {
         for line in lines {
             let trimmed = self.stripYAMLComment(from: line).trimmed
-            if trimmed.isEmpty || trimmed == "---" { continue }
+            if trimmed.isEmpty || trimmed == "---" {
+                continue
+            }
             return trimmed == "-" || trimmed.hasPrefix("- ")
         }
         return false
@@ -619,10 +633,14 @@ enum ProxyProtocolStackParser {
             let line = lines[index]
             let stripped = self.stripYAMLComment(from: line)
             let trimmed = stripped.trimmed
-            if trimmed.isEmpty { continue }
+            if trimmed.isEmpty {
+                continue
+            }
 
             let indent = self.leadingSpaceCount(in: line)
-            if indent == 0 { break }
+            if indent == 0 {
+                break
+            }
 
             if providerIndent == nil {
                 providerIndent = indent
@@ -876,10 +894,15 @@ enum ProxyProtocolStackParser {
                     }
                 }
             } else {
-                if ch == "\"" { inDoubleQuote = true }
-                else if ch == "'" { inSingleQuote = true }
-                else if ch == "{" { sawOpening = true; depth += 1 }
-                else if ch == "}" { depth -= 1 }
+                if ch == "\"" {
+                    inDoubleQuote = true
+                } else if ch == "'" {
+                    inSingleQuote = true
+                } else if ch == "{" {
+                    sawOpening = true; depth += 1
+                } else if ch == "}" {
+                    depth -= 1
+                }
             }
             index = raw.index(after: index)
         }

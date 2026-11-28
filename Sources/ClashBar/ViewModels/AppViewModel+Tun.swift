@@ -14,8 +14,7 @@ enum TunModeError: LocalizedError {
 @MainActor
 extension AppViewModel {
     func toggleTunMode(_ enabled: Bool) async {
-        guard !isTunSyncing else { return }
-        guard enabled != isTunEnabled else { return }
+        guard !isTunSyncing, enabled != isTunEnabled else { return }
 
         isTunSyncing = true
         defer { isTunSyncing = false }
@@ -200,8 +199,7 @@ extension AppViewModel {
     }
 
     func verifyTunAfterOverlayIfNeeded(overlay: EditableSettingsSnapshot) async {
-        guard overlay.tunEnabled, isRuntimeRunning else { return }
-        guard pendingCoreFeatureRecoveryState == nil else { return }
+        guard overlay.tunEnabled, isRuntimeRunning, pendingCoreFeatureRecoveryState == nil else { return }
 
         do {
             let config = try await fetchRuntimeConfigSnapshot()
@@ -260,8 +258,8 @@ extension AppViewModel {
 
         do {
             let config = try await fetchRuntimeConfigSnapshot()
-            guard config.tunEnabled == true, let stack = await self.preferredTunStack() else { return }
-            guard config.tun?.stack?.caseInsensitiveCompare(stack) != .orderedSame else { return }
+            guard config.tunEnabled == true, let stack = await self.preferredTunStack(),
+                  config.tun?.stack?.caseInsensitiveCompare(stack) != .orderedSame else { return }
 
             let client = try clientOrThrow()
             try await client.requestNoResponse(.patchConfigs(body: ["tun": .object(["stack": .string(stack)])]))

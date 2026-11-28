@@ -56,7 +56,8 @@ extension ProxyTabView {
         let updatedText = ValueFormatter.relativeTime(from: detail?.updatedAt, language: language)
         let expireSeconds = detail?.subscriptionInfo?.expire
         let expireText = ValueFormatter.daysUntilExpiryShort(from: expireSeconds, language: language)
-        let expiresSoon = expireSeconds.map { $0 > 0 && Double($0) - Date().timeIntervalSince1970 < 15 * 86400 } ?? false
+        let expiresSoon = expireSeconds
+            .map { $0 > 0 && Double($0) - Date().timeIntervalSince1970 < 15 * 86400 } ?? false
         let expireColor: Color = expiresSoon ? nativeWarning : nativeSecondaryLabel
         let upload = detail?.subscriptionInfo?.upload
         let download = detail?.subscriptionInfo?.download
@@ -847,7 +848,8 @@ private struct ProxyGroupPopoverNodeItem: View {
                                 .padding(.vertical, T.space1)
                                 .background(
                                     RoundedRectangle(cornerRadius: T.cornerRadius, style: .continuous)
-                                        .fill(Color(nsColor: .quaternaryLabelColor).opacity(self.selected ? 0.18 : 0.1)))
+                                        .fill(Color(nsColor: .quaternaryLabelColor)
+                                            .opacity(self.selected ? 0.18 : 0.1)))
                         }
                     }
                 }
@@ -990,4 +992,3 @@ private struct LatencySignalBars: View {
         return self.latencyColor(self.samples[sampleIndex])
     }
 }
-

@@ -80,26 +80,29 @@ enum GeoDataService {
         let hasValidCountry = self.hasValidAsset(.countryMMDB, in: workingDirectoryURL, fileManager: fileManager)
         let usesGeoDataMode = lower.contains("geodata-mode: true") || lower.contains("geodata-mode:true")
 
-        if !hasValidMetadb && !hasValidCountry {
+        if !hasValidMetadb, !hasValidCountry {
             needed.append(.geoipMetadb)
         }
 
-        if usesGeoDataMode || lower.contains("geosite,") {
-            if !self.hasValidAsset(.geositeDat, in: workingDirectoryURL, fileManager: fileManager) {
-                needed.append(.geositeDat)
-            }
+        if usesGeoDataMode || lower.contains("geosite,"), !self.hasValidAsset(
+            .geositeDat,
+            in: workingDirectoryURL,
+            fileManager: fileManager)
+        {
+            needed.append(.geositeDat)
         }
 
-        if usesGeoDataMode {
-            if !self.hasValidAsset(.geoipDat, in: workingDirectoryURL, fileManager: fileManager) {
-                needed.append(.geoipDat)
-            }
+        if usesGeoDataMode, !self.hasValidAsset(.geoipDat, in: workingDirectoryURL, fileManager: fileManager) {
+            needed.append(.geoipDat)
         }
 
-        if lower.contains("geoip,asn") || lower.contains("asn.mmdb") || lower.contains("geolite2-asn") {
-            if !self.hasValidAsset(.asnMMDB, in: workingDirectoryURL, fileManager: fileManager) {
-                needed.append(.asnMMDB)
-            }
+        if lower.contains("geoip,asn") || lower.contains("asn.mmdb") || lower.contains("geolite2-asn"),
+           !self.hasValidAsset(
+               .asnMMDB,
+               in: workingDirectoryURL,
+               fileManager: fileManager)
+        {
+            needed.append(.asnMMDB)
         }
 
         return needed
@@ -184,12 +187,8 @@ enum GeoDataService {
                 }
 
                 guard let httpResponse = response as? HTTPURLResponse,
-                      (200..<300).contains(httpResponse.statusCode)
-                else {
-                    continue
-                }
-
-                guard let attributes = try? fileManager.attributesOfItem(atPath: downloadedURL.path),
+                      (200..<300).contains(httpResponse.statusCode),
+                      let attributes = try? fileManager.attributesOfItem(atPath: downloadedURL.path),
                       let fileSize = attributes[.size] as? NSNumber,
                       fileSize.int64Value >= asset.minimumValidBytes
                 else {

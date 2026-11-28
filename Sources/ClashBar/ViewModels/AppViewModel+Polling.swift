@@ -480,15 +480,7 @@ extension AppViewModel {
     }
 
     func refreshProxyNodeProtocolStacksIfNeeded(force: Bool = false) {
-        guard !self.isRemoteTarget else {
-            self.proxyProtocolStackLoadTask?.cancel()
-            self.proxyProtocolStackLoadTask = nil
-            self.proxyProtocolStackFileSignatures = [:]
-            self.proxyNodeProtocolStacks = [:]
-            return
-        }
-
-        guard let configURL = self.configService.selectedConfig else {
+        guard !self.isRemoteTarget, let configURL = self.configService.selectedConfig else {
             self.proxyProtocolStackLoadTask?.cancel()
             self.proxyProtocolStackLoadTask = nil
             self.proxyProtocolStackFileSignatures = [:]

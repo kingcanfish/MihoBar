@@ -442,7 +442,7 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
             if self.findManagedCoreProcessIDs(binaryPath: binaryPath).isEmpty {
                 return
             }
-            usleep(50_000)
+            usleep(50000)
         }
 
         let stubbornPids = self.findManagedCoreProcessIDs(binaryPath: binaryPath)

@@ -381,7 +381,8 @@ struct ProxyTabView: TranslatingView {
 
             HStack(spacing: T.space8 + T.space6) {
                 Text("\(self.tr("ui.tab.connections")) \(self.connectionsStore.connectionsCount)")
-                Text("\(self.tr("app.stream.label.memory")) \(ValueFormatter.bytesInteger(self.trafficStore.memory.inuse))")
+                Text(
+                    "\(self.tr("app.stream.label.memory")) \(ValueFormatter.bytesInteger(self.trafficStore.memory.inuse))")
                 Spacer(minLength: 0)
             }
             .font(.app(size: T.FontSize.caption))

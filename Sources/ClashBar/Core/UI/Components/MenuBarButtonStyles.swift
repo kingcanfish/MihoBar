@@ -11,22 +11,54 @@ private typealias T = MenuBarLayoutTokens
 /// used while that setting is on (Apple HIG, Color: supply an increased contrast option).
 /// `ClashBarAppDelegate` refreshes the panel when the setting changes.
 enum NeutralFill {
-    static var resting: Color { level(0.05, increased: 0.12) }
-    static var hover: Color { level(0.09, increased: 0.18) }
-    static var pressed: Color { level(0.16, increased: 0.28) }
+    static var resting: Color {
+        level(0.05, increased: 0.12)
+    }
+
+    static var hover: Color {
+        level(0.09, increased: 0.18)
+    }
+
+    static var pressed: Color {
+        level(0.16, increased: 0.28)
+    }
+
     /// Selected item of a group: current tab, selected chip.
-    static var selected: Color { level(0.10, increased: 0.22) }
-    static var toggledOn: Color { level(0.20, increased: 0.34) }
-    static var toggledOnHover: Color { level(0.24, increased: 0.38) }
-    static var toggledOnPressed: Color { level(0.28, increased: 0.42) }
+    static var selected: Color {
+        level(0.10, increased: 0.22)
+    }
+
+    static var toggledOn: Color {
+        level(0.20, increased: 0.34)
+    }
+
+    static var toggledOnHover: Color {
+        level(0.24, increased: 0.38)
+    }
+
+    static var toggledOnPressed: Color {
+        level(0.28, increased: 0.42)
+    }
+
     /// Recessed backgrounds: segmented-control tracks, progress tracks, text fields.
-    static var track: Color { level(0.07, increased: 0.16) }
+    static var track: Color {
+        level(0.07, increased: 0.16)
+    }
+
     /// Grouped section surfaces.
-    static var card: Color { level(0.045, increased: 0.1) }
+    static var card: Color {
+        level(0.045, increased: 0.1)
+    }
+
     /// Hairline borders and separators.
-    static var hairline: Color { level(0.08, increased: 0.35) }
+    static var hairline: Color {
+        level(0.08, increased: 0.35)
+    }
+
     /// Border shown only with Increase Contrast, for surfaces that are otherwise told apart by fill.
-    static var contrastBorder: Color { level(0, increased: 0.35) }
+    static var contrastBorder: Color {
+        level(0, increased: 0.35)
+    }
 
     static var increasesContrast: Bool {
         NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast

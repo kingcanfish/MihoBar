@@ -160,24 +160,26 @@ struct ConnectionsTabView: TranslatingView {
     }
 
     func connectionsFilterMenu(showsSymbol: Bool) -> some View {
-        self.compactSelectionMenu(.init(
-            selection: self.viewModel.transportFilter,
-            options: ConnectionsTransportFilter.allCases,
-            symbol: "line.3.horizontal.decrease.circle",
-            helpText: self.tr("ui.network.filter.transport"),
-            optionTitle: { self.tr($0.titleKey) },
-            onSelect: { self.selectTransportFilter($0) }),
+        self.compactSelectionMenu(
+            .init(
+                selection: self.viewModel.transportFilter,
+                options: ConnectionsTransportFilter.allCases,
+                symbol: "line.3.horizontal.decrease.circle",
+                helpText: self.tr("ui.network.filter.transport"),
+                optionTitle: { self.tr($0.titleKey) },
+                onSelect: { self.selectTransportFilter($0) }),
             showsSymbol: showsSymbol)
     }
 
     func connectionsSortMenu(showsSymbol: Bool) -> some View {
-        self.compactSelectionMenu(.init(
-            selection: self.viewModel.sortKey,
-            options: ConnectionsSortKey.allCases,
-            symbol: "arrow.up.arrow.down",
-            helpText: self.tr("ui.network.sort.label"),
-            optionTitle: { self.tr($0.titleKey) },
-            onSelect: { self.selectSortKey($0) }),
+        self.compactSelectionMenu(
+            .init(
+                selection: self.viewModel.sortKey,
+                options: ConnectionsSortKey.allCases,
+                symbol: "arrow.up.arrow.down",
+                helpText: self.tr("ui.network.sort.label"),
+                optionTitle: { self.tr($0.titleKey) },
+                onSelect: { self.selectSortKey($0) }),
             showsSymbol: showsSymbol)
     }
 

@@ -99,8 +99,7 @@ extension AppViewModel {
     }
 
     func presentInitialNoCoreSetupGuideIfNeeded() {
-        guard self.shouldPresentInitialNoCoreSetupGuide() else { return }
-        guard !didPresentInitialNoCoreSetupGuide else { return }
+        guard self.shouldPresentInitialNoCoreSetupGuide(), !didPresentInitialNoCoreSetupGuide else { return }
 
         didPresentInitialNoCoreSetupGuide = true
         defaults.set(true, forKey: initialNoCoreSetupGuideShownKey)
@@ -116,8 +115,8 @@ extension AppViewModel {
     }
 
     func shouldPresentInitialNoCoreSetupGuide() -> Bool {
-        guard self.shouldDeferAutoStartForMissingManagedCore() else { return false }
-        guard !defaults.bool(forKey: initialNoCoreSetupGuideShownKey) else { return false }
+        guard self.shouldDeferAutoStartForMissingManagedCore(),
+              !defaults.bool(forKey: initialNoCoreSetupGuideShownKey) else { return false }
         return true
     }
 }

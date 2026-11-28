@@ -155,10 +155,7 @@ private final class SystemProxyConfigurator {
                 }
                 let host = (config[spec.hostKey] as? String)?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                guard !host.isEmpty else {
-                    continue
-                }
-                guard let port = self.intValue(config[spec.portKey]), port > 0 else {
+                guard !host.isEmpty, let port = self.intValue(config[spec.portKey]), port > 0 else {
                     continue
                 }
                 return (host: host, port: port)
@@ -456,7 +453,7 @@ private enum CoreProcessTerminator {
             if targetPids.isEmpty {
                 return
             }
-            usleep(50_000)
+            usleep(50000)
         }
 
         for pid in targetPids where self.isMatchingProcessAlive(pid, expectedPath: validatedPath) {
@@ -469,7 +466,7 @@ private enum CoreProcessTerminator {
             if targetPids.isEmpty {
                 return
             }
-            usleep(50_000)
+            usleep(50000)
         }
 
         if !targetPids.isEmpty {

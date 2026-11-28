@@ -11,7 +11,9 @@ final class PanelGlassContainerController: NSViewController {
 
     /// Margin to apply on this system: zero where the SwiftUI material fallback is used.
     static var effectiveShadowMargin: CGFloat {
-        if #available(macOS 26.0, *) { return self.shadowMargin }
+        if #available(macOS 26.0, *) {
+            return self.shadowMargin
+        }
         return 0
     }
 

@@ -453,14 +453,14 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
             if shouldUpdateFrame {
                 self.hostingController.view.layoutSubtreeIfNeeded()
                 let fitting = self.hostingController.view.fittingSize
-                guard let anchorContext = PanelAnchorContext.resolve(for: anchorView) else { return }
-                guard let placement = anchorContext.sideAttachedPlacement(
-                    contentSize: fitting,
-                    // `width` sizes the content; the surface adds `T.space8` padding on each side.
-                    preferredWidth: self.width.map { $0 + T.space8 * 2 },
-                    maximumHeight: self.maxHeight,
-                    screenPadding: 6,
-                    edgeOverlap: self.edgeOverlap)
+                guard let anchorContext = PanelAnchorContext.resolve(for: anchorView),
+                      let placement = anchorContext.sideAttachedPlacement(
+                          contentSize: fitting,
+                          // `width` sizes the content; the surface adds `T.space8` padding on each side.
+                          preferredWidth: self.width.map { $0 + T.space8 * 2 },
+                          maximumHeight: self.maxHeight,
+                          screenPadding: 6,
+                          edgeOverlap: self.edgeOverlap)
                 else {
                     return
                 }
@@ -686,8 +686,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         }
 
         private func activityRects() -> (trigger: NSRect, panel: NSRect, bridge: NSRect)? {
-            guard self.panel.isVisible else { return nil }
-            guard let anchorView, let hostWindow else { return nil }
+            guard self.panel.isVisible, let anchorView, let hostWindow else { return nil }
 
             let triggerRectInWindow = anchorView.convert(anchorView.bounds, to: nil)
             let triggerRect = hostWindow.convertToScreen(triggerRectInWindow)

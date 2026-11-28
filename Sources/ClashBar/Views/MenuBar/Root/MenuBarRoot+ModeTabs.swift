@@ -15,8 +15,8 @@ extension MenuBarRootView {
 
     // MARK: - Mode switcher (segmented: neutral track, raised selected segment)
 
-    // Neutral on purpose: per Apple's HIG only one control should carry the accent on its
-    // background, and color must not mean different things across the panel.
+    /// Neutral on purpose: per Apple's HIG only one control should carry the accent on its
+    /// background, and color must not mean different things across the panel.
     var modeSwitcher: some View {
         HStack(spacing: 3) {
             self.modeButton(tr("ui.mode.rule"), mode: .rule)

@@ -58,7 +58,7 @@ struct WorkingDirectoryManager {
     }
 
     private func migrateLegacyDataIfNeeded(fileManager: FileManager) {
-        let skippedEntries: Set<String> = ["logs", "cache.db"]
+        let skippedEntries: Set = ["logs", "cache.db"]
         let legacyItems = (try? fileManager.contentsOfDirectory(
             at: self.legacyRootDirectoryURL,
             includingPropertiesForKeys: [.isDirectoryKey],
@@ -79,9 +79,9 @@ struct WorkingDirectoryManager {
     }
 
     private func backfillLegacyGeoAndRuleAssetsIfNeeded(fileManager: FileManager) {
-        let geoExtensions: Set<String> = ["mmdb", "metadb", "dat"]
+        let geoExtensions: Set = ["mmdb", "metadb", "dat"]
         let minimumValidGeoBytes: Int64 = 512 * 1024
-        let ruleSubdirectories: Set<String> = ["ProxySet", "rule", "ruleset", "proxies", "providers", "proxy_providers"]
+        let ruleSubdirectories: Set = ["ProxySet", "rule", "ruleset", "proxies", "providers", "proxy_providers"]
 
         let legacyItems = (try? fileManager.contentsOfDirectory(
             at: self.legacyRootDirectoryURL,

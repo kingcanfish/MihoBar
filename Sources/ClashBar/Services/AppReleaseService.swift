@@ -6,7 +6,8 @@ enum AppReleaseServiceError: Error {
 }
 
 enum AppReleaseService {
-    private static let latestReleaseURL = URL(string: "https://api.github.com/repos/kingcanfish/MihoBar/releases/latest")!
+    private static let latestReleaseURL =
+        URL(string: "https://api.github.com/repos/kingcanfish/MihoBar/releases/latest")!
 
     static func fetchLatestRelease(currentVersion: String) async throws -> AppReleaseInfo {
         var request = URLRequest(url: Self.latestReleaseURL)

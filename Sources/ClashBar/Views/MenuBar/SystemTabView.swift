@@ -366,7 +366,7 @@ struct SystemTabView: TranslatingView {
 
         return VStack(alignment: .leading, spacing: T.space6) {
             self.settingsSection(
-                    isRemote ? self.tr("ui.section.local_app_settings") : self.tr("ui.section.basic_settings"))
+                isRemote ? self.tr("ui.section.local_app_settings") : self.tr("ui.section.basic_settings"))
             {
                 ForEach(localOnlyItems, id: \.id) { item in
                     self.settingsToggleRow(
@@ -503,7 +503,7 @@ struct SystemTabView: TranslatingView {
             .animation(.spring(response: 0.30, dampingFraction: 0.80), value: self.isExceptionsExpanded)
 
             self.settingsSection(
-                    isRemote ? self.tr("ui.section.core_settings_remote") : self.tr("ui.section.core_settings"))
+                isRemote ? self.tr("ui.section.core_settings_remote") : self.tr("ui.section.core_settings"))
             {
                 ForEach(coreToggleItems, id: \.id) { item in
                     self.settingsToggleRow(
@@ -521,9 +521,8 @@ struct SystemTabView: TranslatingView {
             }
 
             self.settingsSection(
-                    self.tr("ui.section.proxy_ports"))
+                self.tr("ui.section.proxy_ports"))
             {
-
                 VStack(alignment: .leading, spacing: T.space4) {
                     ForEach(proxyPortFields, id: \.titleKey) { item in
                         self.settingsPortFieldRow(
@@ -536,9 +535,8 @@ struct SystemTabView: TranslatingView {
             }
 
             self.settingsSection(
-                    self.tr("ui.section.maintenance"))
+                self.tr("ui.section.maintenance"))
             {
-
                 VStack(alignment: .leading, spacing: T.space4) {
                     HStack(spacing: T.space6) {
                         ForEach(maintenanceActions, id: \.titleKey) { item in

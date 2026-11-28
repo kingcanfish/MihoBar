@@ -271,7 +271,9 @@ struct MenuBarHeaderView: TranslatingView {
 
     var headerConnectionIsFailed: Bool {
         if let status = self.machineSwitcherStatus {
-            if case .failed = status { return true }
+            if case .failed = status {
+                return true
+            }
             return false
         }
         return self.appViewModel.runtimeVisualStatus == .failed

@@ -227,6 +227,7 @@ final class StatusItemController: NSObject {
     private static var panelShadowMargin: CGFloat {
         PanelGlassContainerController.effectiveShadowMargin
     }
+
     fileprivate static let bannerShadowBleed: CGFloat = 24
     fileprivate static let bannerContentSize = NSSize(width: 328, height: 68)
     fileprivate static let bannerPanelSize = NSSize(
@@ -291,8 +292,7 @@ final class StatusItemController: NSObject {
         if let tab {
             self.appViewModel.setActiveMenuTab(tab)
         }
-        guard let button = statusItem.button else { return }
-        guard !self.panel.isVisible else { return }
+        guard let button = statusItem.button, !self.panel.isVisible else { return }
         self.openPopover(relativeTo: button)
     }
 
@@ -367,7 +367,9 @@ final class StatusItemController: NSObject {
             let hc = NSHostingController(rootView: self.popoverRootView)
             hc.sizingOptions = [.standardBounds]
             self.popoverHostingController = hc
-            self.popoverContainerController = PanelGlassContainerController.wrapping(hc, cornerRadius: T.panelCornerRadius)
+            self.popoverContainerController = PanelGlassContainerController.wrapping(
+                hc,
+                cornerRadius: T.panelCornerRadius)
         } else {
             self.popoverHostingController?.rootView = self.popoverRootView
         }

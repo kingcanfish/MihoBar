@@ -199,7 +199,7 @@ extension AppViewModel {
             func enqueueNext() {
                 guard let id = pending.next() else { return }
                 taskGroup.addTask {
-                    (try? await client.requestNoResponse(.closeConnection(id: id))) != nil
+                    await (try? client.requestNoResponse(.closeConnection(id: id))) != nil
                 }
             }
 
@@ -407,10 +407,7 @@ extension AppViewModel {
         }
 
         let configuredHost = self.controllerHost(from: self.localExternalControllerDisplay) ?? self.controllerHost()
-        guard self.settingsAllowLan else {
-            return configuredHost
-        }
-        guard self.shouldUseCurrentDeviceIPv4ForProxyCommand(host: configuredHost) else {
+        guard self.settingsAllowLan, self.shouldUseCurrentDeviceIPv4ForProxyCommand(host: configuredHost) else {
             return configuredHost
         }
 

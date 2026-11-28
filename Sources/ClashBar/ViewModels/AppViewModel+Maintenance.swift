@@ -107,8 +107,7 @@ extension AppViewModel {
                 return
             }
 
-            guard let self else { return }
-            guard !self.isCoreUpgradeInFlight else { return }
+            guard let self, !self.isCoreUpgradeInFlight else { return }
             self.coreUpgradeState = .idle
         }
     }
@@ -122,8 +121,7 @@ extension AppViewModel {
                 return
             }
 
-            guard let self else { return }
-            guard !self.isGeoUpdateInFlight else { return }
+            guard let self, !self.isGeoUpdateInFlight else { return }
             self.geoUpdateState = .idle
         }
     }
@@ -239,11 +237,10 @@ extension AppViewModel {
     }
 
     var availableAppUpdate: AppReleaseInfo? {
-        guard let latestAppReleaseInfo else { return nil }
-        guard !latestAppReleaseInfo.isDraft, !latestAppReleaseInfo.isPrerelease else { return nil }
-        guard AppSemanticVersion.isNewerRelease(
-            tagName: latestAppReleaseInfo.tagName,
-            than: self.currentAppVersionText)
+        guard let latestAppReleaseInfo, !latestAppReleaseInfo.isDraft, !latestAppReleaseInfo.isPrerelease,
+              AppSemanticVersion.isNewerRelease(
+                  tagName: latestAppReleaseInfo.tagName,
+                  than: self.currentAppVersionText)
         else {
             return nil
         }
@@ -264,8 +261,7 @@ extension AppViewModel {
 
         do {
             let release = try await AppReleaseService.fetchLatestRelease(currentVersion: self.currentAppVersionText)
-            guard !Task.isCancelled else { return }
-            guard self.latestAppReleaseInfo != release else { return }
+            guard !Task.isCancelled, self.latestAppReleaseInfo != release else { return }
             self.latestAppReleaseInfo = release
         } catch {
             guard !Task.isCancelled else { return }

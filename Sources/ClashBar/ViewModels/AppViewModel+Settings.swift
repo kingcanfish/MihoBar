@@ -93,8 +93,7 @@ extension AppViewModel {
     }
 
     func scheduleProxyPortsAutoSaveIfNeeded() {
-        guard !suppressSettingsPersistence else { return }
-        guard settingsSyncingKey == nil else { return }
+        guard !suppressSettingsPersistence, settingsSyncingKey == nil else { return }
 
         proxyPortsAutoSaveTask?.cancel()
         proxyPortsAutoSaveTask = Task { [weak self] in
@@ -188,8 +187,7 @@ extension AppViewModel {
     }
 
     func applyPendingAppLaunchSettingsOverlayIfNeeded(syncSystemProxyPort: Bool = true) async {
-        guard let overlay = pendingAppLaunchOverlaySettings else { return }
-        guard apiStatus == .healthy else { return }
+        guard let overlay = pendingAppLaunchOverlaySettings, apiStatus == .healthy else { return }
         pendingAppLaunchOverlaySettings = nil
         _ = await self.applyEditableSettingsOverlay(
             overlay,

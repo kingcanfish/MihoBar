@@ -82,7 +82,8 @@ enum ConnectionsSortKey: String, CaseIterable, Identifiable {
     }
 
     /// Maps the pre-0.4.1 combined sort option (`clashbar.connections.sort_option`).
-    static func migrated(fromLegacyOption raw: String) -> (key: ConnectionsSortKey, direction: ConnectionsSortDirection)? {
+    static func migrated(fromLegacyOption raw: String)
+    -> (key: ConnectionsSortKey, direction: ConnectionsSortDirection)? {
         switch raw {
         case "default": (.default, .descending)
         case "newest": (.startTime, .descending)
@@ -191,8 +192,9 @@ final class ConnectionsViewModel: ObservableObject {
             Array(source)
         } else {
             source.filter { connection in
-                guard self.transportFilter.matches(connection.metadata?.network) else { return false }
-                guard keyword.isEmpty || searchText(connection).localizedStandardContains(keyword) else {
+                guard self.transportFilter.matches(connection.metadata?.network),
+                      keyword.isEmpty || searchText(connection).localizedStandardContains(keyword)
+                else {
                     return false
                 }
                 return true

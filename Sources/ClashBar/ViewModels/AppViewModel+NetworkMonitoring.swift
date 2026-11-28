@@ -71,8 +71,7 @@ extension AppViewModel {
                 if Task.isCancelled {
                     return
                 }
-                guard self.networkReachabilityStatus == .offline else { return }
-                guard self.isRuntimeRunning else { return }
+                guard self.networkReachabilityStatus == .offline, self.isRuntimeRunning else { return }
 
                 self.shouldResumeCoreAfterNetworkRecovery = true
                 if self.isCoreActionProcessing {
@@ -114,8 +113,8 @@ extension AppViewModel {
                 if Task.isCancelled {
                     return
                 }
-                guard self.networkReachabilityStatus == .online else { return }
-                guard self.shouldResumeCoreAfterNetworkRecovery else { return }
+                guard self.networkReachabilityStatus == .online,
+                      self.shouldResumeCoreAfterNetworkRecovery else { return }
 
                 if self.isCoreActionProcessing {
                     do {
