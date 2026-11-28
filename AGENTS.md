@@ -45,8 +45,9 @@ There is no test target or coverage requirement. Use `swift build` or `make buil
 ## Release & Distribution Guidelines
 
 - Build the full 4-package release matrix with an explicit `APP_VERSION=<x.y.z>`:
-  - `arm64` & `x86_64` with `WITH_CORE=1` (bundled core)
-  - `arm64` & `x86_64` with `WITH_CORE=0 DMG_SUFFIX=-no-core` (no-core variant)
+  - `arm64` with `WITH_CORE=1 DMG_SUFFIX=apple-silicon` and `WITH_CORE=0 DMG_SUFFIX=apple-silicon-no-core`
+  - `x86_64` with `WITH_CORE=1 DMG_SUFFIX=intel` and `WITH_CORE=0 DMG_SUFFIX=intel-no-core`
+  - `DMG_SUFFIX` takes no leading dash; the DMG script inserts it (`MihoBar-<version>-<suffix>.dmg`).
 - Publish GitHub Releases to `kingcanfish/MihoBar` with all 4 `.dmg` files and their `.dmg.sha256` checksums, using `Scripts/generate_release_notes.sh`.
 - Update Homebrew Cask `Casks/mihobar.rb` in `kingcanfish/homebrew-tap` with matching version and SHA-256 checksums.
 
