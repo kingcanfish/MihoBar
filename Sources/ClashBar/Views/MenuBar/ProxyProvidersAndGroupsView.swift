@@ -336,6 +336,8 @@ extension ProxyTabView {
             ProxyGroupNodesPopoverContent(
                 groupName: group.name,
                 nodes: nodes,
+                selectedNode: group.now,
+                locateSelectedLabel: tr("ui.action.locate_selected_node"),
                 searchPlaceholder: tr("ui.placeholder.search_nodes"),
                 clearSearchLabel: tr("ui.action.clear_search"),
                 emptyText: tr("ui.common.na"),
@@ -521,6 +523,8 @@ extension ProxyTabView {
 
 private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row: View>: View {
     let groupName: String
+    let selectedNode: String?
+    let locateSelectedLabel: String
     let searchPlaceholder: String
     let clearSearchLabel: String
     let emptyText: String
@@ -536,11 +540,14 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
     @State private var searchText: String = ""
     @State private var topChromeHeight: CGFloat = 0
     @State private var listContentHeight: CGFloat = 0
+    @State private var locateRequest = 0
     @FocusState private var isSearchFocused: Bool
 
     init(
         groupName: String,
         nodes: [String],
+        selectedNode: String?,
+        locateSelectedLabel: String,
         searchPlaceholder: String,
         clearSearchLabel: String,
         emptyText: String,
@@ -553,6 +560,8 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         @ViewBuilder row: @escaping (String) -> Row)
     {
         self.groupName = groupName
+        self.selectedNode = selectedNode
+        self.locateSelectedLabel = locateSelectedLabel
         self.searchPlaceholder = searchPlaceholder
         self.clearSearchLabel = clearSearchLabel
         self.emptyText = emptyText
@@ -610,15 +619,23 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
                 self.publishPreferredHeight()
             }
 
-            ScrollView(.vertical) {
-                self.nodesListContent
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .reportHeight { height in
-                        self.listContentHeight = height
-                        self.publishPreferredHeight()
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    self.nodesListContent
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .reportHeight { height in
+                            self.listContentHeight = height
+                            self.publishPreferredHeight()
+                        }
+                }
+                .scrollIndicators(.never)
+                .onChange(of: self.locateRequest) { _ in
+                    guard let target = self.locatableSelectedNode else { return }
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        proxy.scrollTo(target, anchor: .center)
                     }
+                }
             }
-            .scrollIndicators(.never)
         }
         .onExitCommand {
             if !self.searchText.isEmpty {
@@ -626,6 +643,24 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
             } else {
                 self.dismiss()
             }
+        }
+    }
+
+    /// The selected node, if it exists in this group's node list.
+    private var locatableSelectedNode: String? {
+        guard let selected = self.selectedNode, self.frozenNodes.contains(selected) else { return nil }
+        return selected
+    }
+
+    /// Scrolls the list to the selected node, clearing the search first when it filters that node out.
+    private func locateSelectedNode() {
+        guard let target = self.locatableSelectedNode else { return }
+        if !self.filteredNodes.contains(target) {
+            self.searchText = ""
+        }
+        // Defer to the next runloop so a cleared search has re-rendered the full list before scrolling.
+        DispatchQueue.main.async {
+            self.locateRequest &+= 1
         }
     }
 
@@ -653,7 +688,19 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
 
             Spacer(minLength: 0)
 
-            self.trailing()
+            HStack(spacing: T.space2) {
+                if self.locatableSelectedNode != nil {
+                    self.compactTopIcon(
+                        "scope",
+                        label: self.locateSelectedLabel,
+                        size: 22)
+                    {
+                        self.locateSelectedNode()
+                    }
+                }
+
+                self.trailing()
+            }
         }
         .padding(.horizontal, T.space4)
         .padding(.bottom, T.space4)
@@ -723,6 +770,7 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
             VStack(spacing: 0) {
                 ForEach(nodes, id: \.self) { node in
                     self.row(node)
+                        .id(node)
                 }
             }
         }

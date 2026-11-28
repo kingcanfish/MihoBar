@@ -152,6 +152,7 @@
 
 "ui.placeholder.search_nodes" = "搜索节点...";
 "ui.action.clear_search" = "清空搜索";
+"ui.action.locate_selected_node" = "定位当前节点";
 "ui.placeholder.filter_connection" = "过滤域名、IP...";
 "ui.placeholder.filter_rule" = "搜索目标、类型、策略...";
 "ui.placeholder.search_logs" = "搜索日志...";

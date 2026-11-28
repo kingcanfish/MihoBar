@@ -150,6 +150,7 @@
 
 "ui.placeholder.search_nodes" = "Search nodes...";
 "ui.action.clear_search" = "Clear Search";
+"ui.action.locate_selected_node" = "Locate Selected Node";
 "ui.placeholder.filter_connection" = "Filter domain, IP...";
 "ui.placeholder.filter_rule" = "Filter target, type, policy...";
 "ui.placeholder.search_logs" = "Search logs...";
