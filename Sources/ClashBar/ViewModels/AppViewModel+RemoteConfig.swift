@@ -328,6 +328,10 @@ extension AppViewModel {
             try await self.clientOrThrow().requestNoResponse(.putConfigs(force: false, path: configPath, payload: nil))
             try await self.restoreTunAfterConfigReloadIfNeeded(expectedEnabled: expectedTunEnabled)
             appendLog(level: "info", message: tr("log.action.success", actionName))
+            await refreshProxyGroups()
+            Task { [weak self] in
+                await self?.retestAutoSelectGroupsAfterReload(skipVisibleGroups: false)
+            }
         } catch {
             appendLog(level: "error", message: tr("log.action.failed", actionName, error.localizedDescription))
         }

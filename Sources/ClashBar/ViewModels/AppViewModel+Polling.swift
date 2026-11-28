@@ -412,6 +412,7 @@ extension AppViewModel {
                 name: proxy.name,
                 type: proxy.type,
                 now: proxy.now,
+                fixed: proxy.fixed,
                 all: proxy.all,
                 testUrl: resolvedTestURL,
                 timeout: resolvedTimeout,

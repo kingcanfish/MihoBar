@@ -12,6 +12,8 @@ struct ProxyGroup: Decodable, Equatable {
     let name: String
     let type: String?
     let now: String?
+    /// The member pinned by hand in an auto-select group (url-test / fallback); nil when unpinned.
+    let fixed: String?
     let all: [String]
     let testUrl: String?
     let timeout: Int?
@@ -24,6 +26,7 @@ struct ProxyGroup: Decodable, Equatable {
         name: String,
         type: String? = nil,
         now: String? = nil,
+        fixed: String? = nil,
         all: [String],
         testUrl: String? = nil,
         timeout: Int? = nil,
@@ -35,6 +38,7 @@ struct ProxyGroup: Decodable, Equatable {
         self.name = name
         self.type = type
         self.now = now
+        self.fixed = fixed.trimmedNonEmpty
         self.all = all
         self.testUrl = testUrl.trimmedNonEmpty
         self.timeout = timeout.positiveOrNil
@@ -48,6 +52,7 @@ struct ProxyGroup: Decodable, Equatable {
         case name
         case type
         case now
+        case fixed
         case all
         case testUrl
         case timeout
@@ -62,6 +67,7 @@ struct ProxyGroup: Decodable, Equatable {
         self.name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Unknown"
         self.type = try container.decodeIfPresent(String.self, forKey: .type)
         self.now = try container.decodeIfPresent(String.self, forKey: .now)
+        self.fixed = try container.decodeIfPresent(String.self, forKey: .fixed).trimmedNonEmpty
         self.all = try container.decodeIfPresent([String].self, forKey: .all) ?? []
         self.testUrl = try container.decodeIfPresent(String.self, forKey: .testUrl).trimmedNonEmpty
         self.timeout = container.decodeFlexibleInt(forKey: .timeout).positiveOrNil

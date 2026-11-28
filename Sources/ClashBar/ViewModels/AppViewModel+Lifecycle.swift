@@ -411,8 +411,13 @@ extension AppViewModel {
 
         if options.autoTestGroupLatencies {
             Task { [weak self] in
-                await self?.refreshAllGroupLatencies()
+                await self?.refreshAllGroupLatencies(skipPinnedGroups: true)
             }
+        }
+        // The full test above already covers visible groups on start.
+        let skipVisibleAutoSelectGroups = options.autoTestGroupLatencies
+        Task { [weak self] in
+            await self?.retestAutoSelectGroupsAfterReload(skipVisibleGroups: skipVisibleAutoSelectGroups)
         }
     }
 

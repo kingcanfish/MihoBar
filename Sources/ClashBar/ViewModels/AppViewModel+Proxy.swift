@@ -246,7 +246,9 @@ extension AppViewModel {
         return result
     }
 
-    func refreshAllGroupLatencies(includeHiddenGroups: Bool = false) async {
+    /// mihomo's group delay test clears and persists away the member pinned by hand in an
+    /// auto-select group, so automatic runs pass `skipPinnedGroups` to leave those groups alone.
+    func refreshAllGroupLatencies(includeHiddenGroups: Bool = false, skipPinnedGroups: Bool = false) async {
         guard !self.isTestingAllGroupLatencies else { return }
         self.isTestingAllGroupLatencies = true
         defer { self.isTestingAllGroupLatencies = false }
@@ -254,9 +256,31 @@ extension AppViewModel {
         let modeScopedGroups = self.currentMode == .global
             ? self.proxyGroups
             : self.proxyGroups.filter { $0.name.caseInsensitiveCompare("GLOBAL") != .orderedSame }
-        let groups = includeHiddenGroups
-            ? modeScopedGroups
-            : modeScopedGroups.filter { $0.hidden != true }
+        let groups = modeScopedGroups.filter { group in
+            (includeHiddenGroups || group.hidden != true) && !(skipPinnedGroups && group.fixed != nil)
+        }
+        await withTaskGroup(of: Void.self) { taskGroup in
+            for group in groups {
+                taskGroup.addTask { [weak self] in
+                    await self?.refreshGroupLatency(group)
+                }
+            }
+        }
+    }
+
+    /// mihomo rebuilds url-test groups on every core start and config reload, starts each on its
+    /// first member, and caches that pick for about 10 seconds. Subscriptions often fill that slot
+    /// with a notice node, so connections fail until the cache expires. Testing the group resets
+    /// the cache and reselects from measured delays. Pinned groups are skipped because the test
+    /// would also clear the pin.
+    func retestAutoSelectGroupsAfterReload(skipVisibleGroups: Bool) async {
+        let groups = self.proxyGroups.filter { group in
+            guard group.type?.caseInsensitiveCompare("URLTest") == .orderedSame, group.fixed == nil else {
+                return false
+            }
+            return !(skipVisibleGroups && group.hidden != true)
+        }
+        guard !groups.isEmpty else { return }
         await withTaskGroup(of: Void.self) { taskGroup in
             for group in groups {
                 taskGroup.addTask { [weak self] in
