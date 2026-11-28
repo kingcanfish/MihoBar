@@ -100,8 +100,7 @@ struct ProxyTabView: TranslatingView {
         ValueFormatter.remoteConfigMenuStatusLine(
             autoUpdateEnabled: state.autoUpdateEnabled,
             nextUpdateAt: state.nextUpdateAt,
-            lastUpdateAt: state.updatedAt,
-            language: self.appViewModel.uiLanguage)
+            lastUpdateAt: state.updatedAt)
             ?? state.updatedAt.map(ValueFormatter.dateTime)
             ?? "--"
     }

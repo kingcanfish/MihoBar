@@ -58,11 +58,11 @@ extension AppViewModel {
     }
 
     func tr(_ key: String) -> String {
-        L10n.t(key, language: uiLanguage)
+        L10n.t(key)
     }
 
     func tr(_ key: String, _ args: CVarArg...) -> String {
-        L10n.t(key, language: uiLanguage, args: args)
+        L10n.t(key, args: args)
     }
 
     private func enqueueBufferedMihomoLog(_ entry: AppErrorLogEntry) {

@@ -106,16 +106,6 @@ extension AppViewModel {
         return self.normalizedSystemProxyExceptionValues(values)
     }
 
-    func loadPersistedUILanguage() -> AppLanguage {
-        if let raw = defaults.string(forKey: uiLanguageKey),
-           let language = AppLanguage(rawValue: raw)
-        {
-            return language
-        }
-        defaults.set(AppLanguage.zhHans.rawValue, forKey: uiLanguageKey)
-        return .zhHans
-    }
-
     func loadPersistedAppearanceMode() -> AppAppearanceMode {
         if let raw = defaults.string(forKey: appearanceModeKey),
            let mode = AppAppearanceMode(rawValue: raw)

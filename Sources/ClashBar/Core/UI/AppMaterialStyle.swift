@@ -74,15 +74,11 @@ protocol TranslatingView: View {
 }
 
 extension TranslatingView {
-    var language: AppLanguage {
-        appViewModel.uiLanguage
-    }
-
     func tr(_ key: String) -> String {
-        L10n.t(key, language: self.language)
+        L10n.t(key)
     }
 
     func tr(_ key: String, _ args: CVarArg...) -> String {
-        L10n.t(key, language: self.language, args: args)
+        L10n.t(key, args: args)
     }
 }

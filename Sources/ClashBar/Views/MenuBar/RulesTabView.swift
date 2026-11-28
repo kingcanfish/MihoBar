@@ -367,7 +367,7 @@ struct RulesTabView: TranslatingView {
             let count = max(0, provider.ruleCount ?? 0)
             return (
                 count: count,
-                updatedText: ValueFormatter.relativeTime(from: provider.updatedAt, language: self.language),
+                updatedText: ValueFormatter.relativeTime(from: provider.updatedAt),
                 hasProvider: true)
         }
         return (count: 0, updatedText: nil, hasProvider: false)

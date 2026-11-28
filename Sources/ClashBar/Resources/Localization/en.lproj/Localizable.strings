@@ -438,3 +438,6 @@
 "app.config.delete.message" = "This will permanently delete the config file. If it is a remote subscription, the subscription metadata will also be removed.";
 "log.config.delete.success" = "Config deleted: %@";
 "log.config.delete.failed" = "Failed to delete config (%@): %@";
+"app.language.restart_required.title" = "Changing the language requires restarting the client";
+"app.language.restart_required.message" = "The client will reopen automatically. The core keeps running, so your connections are not interrupted.";
+"ui.action.restart_client" = "Restart Client";

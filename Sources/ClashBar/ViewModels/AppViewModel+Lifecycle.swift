@@ -169,10 +169,50 @@ extension AppViewModel {
         }
     }
 
+    /// The language is resolved once per launch, so a change is saved and applied by relaunching
+    /// the client. The core keeps running, so connections are not interrupted.
     func setUILanguage(_ language: AppLanguage) {
         guard uiLanguage != language else { return }
-        uiLanguage = language
-        defaults.set(language.rawValue, forKey: uiLanguageKey)
+        // Let the selection menu close first, so the alert is not raised from inside its click.
+        DispatchQueue.main.async {
+            self.confirmAndApplyUILanguage(language)
+        }
+    }
+
+    private func confirmAndApplyUILanguage(_ language: AppLanguage) {
+        let response = self.runModalAlert(
+            style: .informational,
+            message: tr("app.language.restart_required.title"),
+            informative: tr("app.language.restart_required.message"),
+            buttons: [tr("ui.action.restart_client"), tr("ui.action.cancel")])
+        guard response == .alertFirstButtonReturn else { return }
+
+        defaults.set(language.rawValue, forKey: AppLanguage.preferenceKey)
+        Task { await self.relaunchClientKeepingCore() }
+    }
+
+    func relaunchClientKeepingCore() async {
+        Self.scheduleRelaunchAfterExit()
+        await self.quitApp(stopCore: false)
+    }
+
+    /// Starts a detached shell that waits for this process to exit, then opens the app again.
+    private static func scheduleRelaunchAfterExit() {
+        let bundleURL = Bundle.main.bundleURL
+        let isAppBundle = bundleURL.pathExtension == "app"
+        let launchCommand = isAppBundle ? "/usr/bin/open \"$1\"" : "\"$1\" &"
+        let target = isAppBundle ? bundleURL.path : (Bundle.main.executablePath ?? CommandLine.arguments[0])
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [
+            "-c",
+            "while /bin/kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do /bin/sleep 0.1; done; "
+                + launchCommand,
+            "sh",
+            target,
+        ]
+        try? process.run()
     }
 
     func setAppearanceMode(_ mode: AppAppearanceMode) {

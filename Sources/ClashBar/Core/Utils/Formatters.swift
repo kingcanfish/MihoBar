@@ -133,27 +133,27 @@ enum ValueFormatter {
         return formatted
     }
 
-    static func relativeTime(from input: String?, language: AppLanguage, now: Date = Date()) -> String {
+    static func relativeTime(from input: String?, now: Date = Date()) -> String {
         guard let input = input?.trimmingCharacters(in: .whitespacesAndNewlines), !input.isEmpty else {
-            return L10n.t("fmt.common.unknown", language: language)
+            return L10n.t("fmt.common.unknown")
         }
 
         let parsedDate = self.parseISO8601Date(input)
-        guard let date = parsedDate else { return L10n.t("fmt.common.unknown", language: language) }
+        guard let date = parsedDate else { return L10n.t("fmt.common.unknown") }
 
         let interval = max(0, now.timeIntervalSince(date))
         let minutes = Int(interval / 60)
         if minutes < 60 {
-            return L10n.t("fmt.relative.minutes", language: language, minutes)
+            return L10n.t("fmt.relative.minutes", minutes)
         }
 
         let hours = Int(interval / 3600)
         if hours < 24 {
-            return L10n.t("fmt.relative.hours", language: language, hours)
+            return L10n.t("fmt.relative.hours", hours)
         }
 
         let days = Int(interval / 86400)
-        return L10n.t("fmt.relative.days", language: language, days)
+        return L10n.t("fmt.relative.days", days)
     }
 
     static func dateTimeFromISO(_ input: String?) -> String {
@@ -162,26 +162,26 @@ enum ValueFormatter {
         return self.dateTime(date)
     }
 
-    static func daysUntilExpiryShort(from unixSeconds: Int64?, language: AppLanguage, now: Date = Date()) -> String {
-        guard let unixSeconds else { return L10n.t("fmt.common.unknown", language: language) }
+    static func daysUntilExpiryShort(from unixSeconds: Int64?, now: Date = Date()) -> String {
+        guard let unixSeconds else { return L10n.t("fmt.common.unknown") }
         if unixSeconds == 0 {
-            return L10n.t("fmt.expiry_short.long_term", language: language)
+            return L10n.t("fmt.expiry_short.long_term")
         }
-        guard unixSeconds > 0 else { return L10n.t("fmt.common.unknown", language: language) }
+        guard unixSeconds > 0 else { return L10n.t("fmt.common.unknown") }
 
         let expiryDate = Date(timeIntervalSince1970: TimeInterval(unixSeconds))
         let seconds = expiryDate.timeIntervalSince(now)
         let day = 86400.0
 
         if seconds < 0 {
-            return L10n.t("fmt.expiry_short.expired", language: language)
+            return L10n.t("fmt.expiry_short.expired")
         }
 
         let days = Int(floor(seconds / day))
         if days <= 0 {
-            return L10n.t("fmt.expiry_short.today", language: language)
+            return L10n.t("fmt.expiry_short.today")
         }
-        return L10n.t("fmt.expiry_short.days", language: language, days)
+        return L10n.t("fmt.expiry_short.days", days)
     }
 
     private static func compactNoSpace(value: Double, unit: String) -> String {
@@ -208,7 +208,6 @@ enum ValueFormatter {
         autoUpdateEnabled: Bool,
         nextUpdateAt: Date?,
         lastUpdateAt: Date?,
-        language: AppLanguage,
         now: Date = Date()) -> String?
     {
         var parts: [String] = []
@@ -218,9 +217,9 @@ enum ValueFormatter {
             let minutes = (remaining / 60) % 60
             let hours = remaining / 3600
             if hours > 0 {
-                parts.append(L10n.t("fmt.remote_config.next_update_hours_minutes", language: language, hours, minutes))
+                parts.append(L10n.t("fmt.remote_config.next_update_hours_minutes", hours, minutes))
             } else {
-                parts.append(L10n.t("fmt.remote_config.next_update_minutes", language: language, max(1, minutes)))
+                parts.append(L10n.t("fmt.remote_config.next_update_minutes", max(1, minutes)))
             }
         }
 
@@ -229,12 +228,10 @@ enum ValueFormatter {
             if calendar.isDate(last, inSameDayAs: now) {
                 parts.append(L10n.t(
                     "fmt.remote_config.last_update",
-                    language: language,
                     self.shortTimeFormatter.string(from: last)))
             } else {
                 parts.append(L10n.t(
                     "fmt.remote_config.last_update",
-                    language: language,
                     self.shortDateTimeFormatter.string(from: last)))
             }
         }

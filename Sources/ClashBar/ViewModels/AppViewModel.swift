@@ -212,7 +212,8 @@ final class AppViewModel: ObservableObject {
         set { self.proxyStore.providerRefreshStatus = newValue }
     }
 
-    @Published var uiLanguage: AppLanguage = .zhHans
+    /// Fixed for this launch; see `setUILanguage` for how a change is applied.
+    let uiLanguage = AppLanguage.current
     @Published var appearanceMode: AppAppearanceMode = .system
     @Published var isPanelPresented: Bool = false
     @Published var activeMenuTab: RootTab = .proxy
@@ -446,7 +447,6 @@ final class AppViewModel: ObservableObject {
     let systemProxyExceptionsKey = "clashbar.system_proxy.exceptions.v1"
     let tunStackKey = "clashbar.tun.stack"
     let ssidStrategyRulesKey = "clashbar.ssid.strategy.rules.v1"
-    let uiLanguageKey = "clashbar.ui.language"
     let appearanceModeKey = "clashbar.ui.appearance.mode"
 
     let maxInMemoryLogEntries = 5000
@@ -512,7 +512,6 @@ final class AppViewModel: ObservableObject {
         self.clashbarLogFileURL = dependencies.clashbarLogStore.logFileURL
         self.mihomoLogFileURL = dependencies.mihomoLogStore.logFileURL
         self.bundlesMihomoCore = Self.resolveBundledMihomoCoreFlag()
-        self.uiLanguage = loadPersistedUILanguage()
         self.appearanceMode = loadPersistedAppearanceMode()
         applyAppAppearance()
         configureStreamCoordinator()

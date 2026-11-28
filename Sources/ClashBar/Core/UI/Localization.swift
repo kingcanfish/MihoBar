@@ -4,6 +4,22 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     case zhHans = "zh-Hans"
     case en
 
+    static let preferenceKey = "clashbar.ui.language"
+
+    /// The interface language for this launch. It is fixed at startup, like any app that follows
+    /// the system convention; changing the preference takes effect after the client relaunches.
+    static let current: AppLanguage = {
+        if let raw = UserDefaults.standard.string(forKey: preferenceKey),
+           let stored = AppLanguage(rawValue: raw)
+        {
+            return stored
+        }
+        // No explicit choice yet: follow the system (and per-app) language order.
+        let supported = AppLanguage.allCases.map(\.rawValue)
+        let preferred = Bundle.preferredLocalizations(from: supported, forPreferences: Locale.preferredLanguages)
+        return preferred.lazy.compactMap(AppLanguage.init(rawValue:)).first ?? .zhHans
+    }()
+
     var id: String {
         rawValue
     }
@@ -19,43 +35,42 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 }
 
 enum L10n {
-    private static let localeCacheKeyPrefix = "clashbar.localization.locale."
-
-    static func t(_ key: String, language: AppLanguage, _ args: CVarArg...) -> String {
-        self.t(key, language: language, args: args)
+    static func t(_ key: String, _ args: CVarArg...) -> String {
+        self.t(key, args: args)
     }
 
-    static func t(_ key: String, language: AppLanguage, args: [CVarArg]) -> String {
-        let format = self.localizedString(for: key, language: language)
+    static func t(_ key: String, args: [CVarArg]) -> String {
+        let format = self.localizedString(for: key)
         guard !args.isEmpty else { return format }
-        return String(format: format, locale: self.locale(for: language), arguments: args)
+        return String(format: format, locale: self.locale, arguments: args)
     }
 
-    private static func localizedString(for key: String, language: AppLanguage) -> String {
-        for bundle in AppResourceBundleLocator.candidateBundles() {
-            if let value = self.localizedString(in: bundle, key: key, language: language) {
+    private static let locale = Locale(identifier: AppLanguage.current.localeIdentifier)
+
+    /// String tables for the launch language, then the development language as fallback. Located
+    /// once; `Bundle` caches the loaded tables, so a lookup is a dictionary hit.
+    private nonisolated(unsafe) static let stringBundles: [Bundle] = {
+        var languages = [AppLanguage.current]
+        if AppLanguage.current != .zhHans {
+            languages.append(.zhHans)
+        }
+        let resourceBundles = AppResourceBundleLocator.candidateBundles()
+        return languages.flatMap { language in
+            resourceBundles.compactMap { L10n.localizationBundle(in: $0, language: language) }
+        }
+    }()
+
+    /// Sentinel that no real translation equals, to tell "missing" from "translated as the key".
+    private static let missingValue = "\u{0}"
+
+    private static func localizedString(for key: String) -> String {
+        for bundle in self.stringBundles {
+            let value = bundle.localizedString(forKey: key, value: self.missingValue, table: nil)
+            if value != self.missingValue {
                 return value
             }
         }
-
-        if language != .zhHans {
-            for bundle in AppResourceBundleLocator.candidateBundles() {
-                if let fallbackValue = self.localizedString(in: bundle, key: key, language: .zhHans) {
-                    return fallbackValue
-                }
-            }
-        }
-
         return key
-    }
-
-    private static func localizedString(in bundle: Bundle, key: String, language: AppLanguage) -> String? {
-        guard let localizedBundle = self.localizationBundle(in: bundle, language: language) else {
-            return nil
-        }
-
-        let value = localizedBundle.localizedString(forKey: key, value: key, table: nil)
-        return value == key ? nil : value
     }
 
     private static func localizationBundle(in bundle: Bundle, language: AppLanguage) -> Bundle? {
@@ -99,16 +114,5 @@ enum L10n {
         name
             .replacingOccurrences(of: "_", with: "-")
             .lowercased()
-    }
-
-    private static func locale(for language: AppLanguage) -> Locale {
-        let key = self.localeCacheKeyPrefix + language.rawValue
-        let threadStorage = Thread.current.threadDictionary
-        if let cached = threadStorage[key] as? Locale {
-            return cached
-        }
-        let locale = Locale(identifier: language.localeIdentifier)
-        threadStorage[key] = locale
-        return locale
     }
 }

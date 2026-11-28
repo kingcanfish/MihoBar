@@ -162,6 +162,6 @@ private struct AppCommands: Commands {
     ]
 
     private func tr(_ key: String) -> String {
-        L10n.t(key, language: self.session.uiLanguage)
+        L10n.t(key)
     }
 }

@@ -53,9 +53,9 @@ extension ProxyTabView {
 
     func proxyProviderRow(name: String, detail: ProviderDetail?) -> some View {
         let nodeCount = detail?.proxies?.count ?? 0
-        let updatedText = ValueFormatter.relativeTime(from: detail?.updatedAt, language: language)
+        let updatedText = ValueFormatter.relativeTime(from: detail?.updatedAt)
         let expireSeconds = detail?.subscriptionInfo?.expire
-        let expireText = ValueFormatter.daysUntilExpiryShort(from: expireSeconds, language: language)
+        let expireText = ValueFormatter.daysUntilExpiryShort(from: expireSeconds)
         let expiresSoon = expireSeconds
             .map { $0 > 0 && Double($0) - Date().timeIntervalSince1970 < 15 * 86400 } ?? false
         let expireColor: Color = expiresSoon ? nativeWarning : nativeSecondaryLabel
