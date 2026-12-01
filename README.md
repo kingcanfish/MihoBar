@@ -124,6 +124,10 @@ make dist WITH_CORE=1      # Build .app, .dmg, and .sha256 checksum
 
 - Built upon and extensively customized from open-source community work. Thanks to the original author and all open-source contributors.
 
+## ⚖️ Disclaimer
+
+This project is intended for learning and research purposes only. Do not use it for any illegal purpose. Users are solely responsible for complying with the laws and regulations of their jurisdiction.
+
 ## 📄 License
 
 Licensed under [GPL-3.0](./LICENSE).
