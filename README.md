@@ -50,7 +50,7 @@ Crafted with native macOS Liquid Glass and Apple HIG interactions — lightweigh
 
 - 🪶 **Ultra-Lightweight**: Pure native `SwiftUI + AppKit` with zero third-party dependencies (~**3 MB** for the no-core build)
 - 🪟 **Native macOS Design**: Consistent Apple HIG typography and hierarchy, native Liquid Glass (`NSGlassEffectView`) on macOS 26+, and full Increase Contrast support
-- 🔍 **Fast Node Management**: Side-attached group popover with **live node search** (multi-keyword and protocol matching), **multi-layer transport/security protocol stack display** (e.g., `VLESS · TCP · Reality · Vision`, `VLESS · WS · TLS`, `Hysteria2 · QUIC · Salamander`), and one-click compact / two-line layout toggle
+- 🔍 **Fast Node Management**: Side-attached group popover with **live node search** (multi-keyword and protocol matching), **multi-layer transport/security protocol stack display**, and one-click compact / two-line layout toggle
 - ⚡ **Smooth Daily Workflow**: One-click batch subscription updates, optional auto-close of existing connections on node switch, latency history sparklines, and single-node / full-group latency tests
 - 📊 **Real-Time Observability**: Live upload/download speed and traffic chart, active connections sorted by live speed or traffic (with hover-to-pause reordering), rules grouped and filtered by policy, and multi-faceted log search
 - 🔐 **Deep System Integration**: Privileged helper for system proxy control, TUN mode, launch at login, automatic Wi-Fi (SSID) profile switching, and remote controller management
