@@ -9,7 +9,6 @@ MihoBar is a native macOS menu-bar network client built with SwiftUI, AppKit, an
 - `Sources/ProxyHelper/`: privileged helper daemon (`com.mihobar.helper`) and its launchd plist.
 - `Sources/ProxyHelperShared/`: types shared by the app and helper.
 - `Scripts/`: preprocessing, app packaging, DMG creation, and release-note generation.
-- `docs/`: separate Fumadocs/Next.js documentation site.
 - No `Tests/` target exists yet. Ignored build outputs belong in `.build/` and `dist/`.
 
 ## Build, Test, and Development Commands
@@ -22,7 +21,6 @@ make build                          # Package dist/MihoBar.app without bundled c
 make build WITH_CORE=1              # Package dist/MihoBar.app with bundled core
 make dist WITH_CORE=1               # Produce app, DMG, and SHA-256 checksum
 make format                         # Run SwiftFormat, then SwiftLint
-cd docs && pnpm install && pnpm dev # Run the documentation site
 ```
 
 ## Coding Style & Naming Conventions
