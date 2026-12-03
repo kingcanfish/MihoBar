@@ -434,6 +434,14 @@
 "fmt.remote_config.next_update_minutes" = "自动 %d 分后";
 "fmt.remote_config.last_update" = "上次 %@";
 "ui.action.copy_subscription_url" = "复制订阅链接";
+"ui.action.edit_subscription" = "编辑订阅…";
+"ui.action.save" = "保存";
+"app.config.remote_edit.title" = "编辑订阅：%@";
+"app.config.remote_edit.prompt" = "修改订阅链接、文件名与自动更新设置";
+"app.config.remote_edit.failure.title" = "订阅修改失败";
+"app.config.remote_edit.name_conflict" = "已存在同名配置文件：%@";
+"app.config.remote_edit.rename_failed" = "重命名 %@ 失败：%@";
+"log.config.remote_edit.success" = "已更新订阅：%@";
 "app.config.delete.title" = "删除 %@";
 "app.config.delete.message" = "此操作将永久删除配置文件。如果这是远程订阅，订阅元数据也会被一并删除。";
 "log.config.delete.success" = "已删除配置：%@";

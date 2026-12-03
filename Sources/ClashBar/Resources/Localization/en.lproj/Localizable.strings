@@ -434,6 +434,14 @@
 "fmt.remote_config.next_update_minutes" = "Auto in %dm";
 "fmt.remote_config.last_update" = "Last %@";
 "ui.action.copy_subscription_url" = "Copy Subscription URL";
+"ui.action.edit_subscription" = "Edit Subscription…";
+"ui.action.save" = "Save";
+"app.config.remote_edit.title" = "Edit Subscription: %@";
+"app.config.remote_edit.prompt" = "Change the subscription URL, file name, and auto-update settings.";
+"app.config.remote_edit.failure.title" = "Subscription Update Failed";
+"app.config.remote_edit.name_conflict" = "A config file with this name already exists: %@";
+"app.config.remote_edit.rename_failed" = "Failed to rename %@: %@";
+"log.config.remote_edit.success" = "Updated subscription: %@";
 "app.config.delete.title" = "Delete %@";
 "app.config.delete.message" = "This will permanently delete the config file. If it is a remote subscription, the subscription metadata will also be removed.";
 "log.config.delete.success" = "Config deleted: %@";

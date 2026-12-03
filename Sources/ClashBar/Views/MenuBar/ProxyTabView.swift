@@ -243,6 +243,10 @@ struct ProxyTabView: TranslatingView {
             }
 
             if let urlString = context.remoteSubscriptionURL {
+                Button(self.tr("ui.action.edit_subscription")) {
+                    dismiss()
+                    Task { await self.appViewModel.editRemoteConfigSubscription(named: context.name) }
+                }
                 Button(self.tr("ui.action.copy_subscription_url")) {
                     self.appViewModel.copyTextToPasteboard(urlString)
                 }

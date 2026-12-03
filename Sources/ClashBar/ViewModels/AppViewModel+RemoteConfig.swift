@@ -64,6 +64,134 @@ extension AppViewModel {
         }
     }
 
+    func editRemoteConfigSubscription(named fileName: String) async {
+        guard let configDirectory = ensureConfigDirectoryAvailable(),
+              let current = self.remoteConfigSubscriptions[fileName],
+              self.remoteConfigMenuState(for: fileName).phase != .refreshing
+        else { return }
+
+        let initial = RemoteConfigImportInput(
+            urlString: current.urlString,
+            fileName: fileName,
+            autoUpdateEnabled: current.autoUpdateEnabled,
+            autoUpdateIntervalHours: current.autoUpdateIntervalHours)
+        guard let input = self.promptRemoteConfigImportInput(
+            initial: initial,
+            title: tr("app.config.remote_edit.title", fileName),
+            informative: tr("app.config.remote_edit.prompt"),
+            confirmButtonTitle: tr("ui.action.save"))
+        else { return }
+
+        let urlText = input.urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let remoteURL = URL(string: urlText), isSupportedRemoteConfigURL(remoteURL) else {
+            self.presentRemoteConfigEditFailure(tr("log.config.remote.invalid_url", urlText))
+            return
+        }
+        guard let newFileName = normalizedConfigFileName(input.fileName, fallback: fileName) else {
+            self.presentRemoteConfigEditFailure(tr("log.config.import.invalid_filename", input.fileName))
+            return
+        }
+
+        let isRenaming = newFileName != fileName
+        let urlChanged = remoteURL.absoluteString != current.urlString
+        let oldURL = configDirectory.appendingPathComponent(fileName, isDirectory: false)
+        let newURL = configDirectory.appendingPathComponent(newFileName, isDirectory: false)
+        let isCaseOnlyRename = isRenaming && newFileName.lowercased() == fileName.lowercased()
+
+        if isRenaming, !isCaseOnlyRename, FileManager.default.fileExists(atPath: newURL.path) {
+            self.presentRemoteConfigEditFailure(tr("app.config.remote_edit.name_conflict", newFileName))
+            return
+        }
+
+        // Download before touching anything on disk so a bad URL leaves the subscription intact.
+        var downloadedData: Data?
+        if urlChanged {
+            do {
+                let userAgent = await remoteSubscriptionUserAgent()
+                downloadedData = try await downloadRemoteConfigData(from: remoteURL, userAgent: userAgent)
+            } catch {
+                self.presentRemoteConfigEditFailure(
+                    tr("log.config.import_remote.failed", newFileName, error.localizedDescription))
+                return
+            }
+            // The subscription may have been deleted or edited while downloading.
+            guard self.remoteConfigSubscriptions[fileName] == current else { return }
+        }
+
+        let wasSelected = configService.selectedConfig?.lastPathComponent == fileName
+        let previousSelectedPath = configService.selectedConfig?.path
+
+        if isRenaming {
+            do {
+                try FileManager.default.moveItem(at: oldURL, to: newURL)
+            } catch {
+                self.presentRemoteConfigEditFailure(
+                    tr("app.config.remote_edit.rename_failed", fileName, error.localizedDescription))
+                return
+            }
+        }
+
+        var didWriteData = false
+        if let downloadedData {
+            do {
+                didWriteData = try self.writeConfigData(downloadedData, to: newURL)
+            } catch {
+                appendLog(
+                    level: "error",
+                    message: tr("log.config.import_remote.failed", newFileName, error.localizedDescription))
+            }
+        }
+
+        // Re-key everything that references the file name before the list refresh prunes it.
+        let updated = RemoteConfigSubscription(
+            urlString: remoteURL.absoluteString,
+            autoUpdateEnabled: input.autoUpdateEnabled,
+            autoUpdateIntervalHours: input.autoUpdateIntervalHours,
+            lastUpdateCheckAt: urlChanged ? Date() : current.lastUpdateCheckAt)
+        self.remoteConfigSubscriptions.removeValue(forKey: fileName)
+        self.remoteConfigSubscriptions[newFileName] = updated
+        self.persistRemoteConfigSubscriptions()
+        if isRenaming {
+            self.remoteConfigMenuStates.removeValue(forKey: fileName)
+            let renamedRules = ssidStrategyRules.map { rule in
+                rule.configFileName == fileName
+                    ? SSIDStrategyRule(ssid: rule.ssid, configFileName: newFileName)
+                    : rule
+            }
+            if renamedRules != ssidStrategyRules {
+                ssidStrategyRules = renamedRules
+                persistSSIDStrategyRules(renamedRules)
+            }
+        }
+
+        _ = configService.reloadConfigs()
+        if isRenaming, wasSelected {
+            let renamed = configService.availableConfigs.first { $0.lastPathComponent == newFileName } ?? newURL
+            configService.selectConfig(renamed)
+        }
+        self.refreshConfigStateAfterMutation()
+        self.syncConfigSignatureSnapshotToMonitorBaseline()
+        self.restartRemoteConfigBackgroundTasksIfNeeded()
+
+        appendLog(level: "info", message: tr("log.config.remote_edit.success", newFileName))
+
+        if isRenaming, wasSelected {
+            // The core was started with the old path; restart it on the renamed file.
+            await restartCoreIfNeededForConfigSwitch(previousPath: previousSelectedPath, nextPath: newURL.path)
+        } else if didWriteData, self.shouldAutoReloadCurrentConfig(updatedFileNames: [newFileName]) {
+            await self.reloadConfig()
+        }
+    }
+
+    private func presentRemoteConfigEditFailure(_ message: String) {
+        appendLog(level: "error", message: message)
+        self.runModalAlert(
+            style: .warning,
+            message: tr("app.config.remote_edit.failure.title"),
+            informative: message,
+            buttons: [tr("ui.action.ok")])
+    }
+
     func updateAllRemoteConfigFiles() async {
         guard let configDirectory = ensureConfigDirectoryAvailable() else { return }
         pruneRemoteConfigSubscriptionsIfNeeded()
@@ -406,7 +534,12 @@ extension AppViewModel {
         let autoUpdateIntervalHours: Int
     }
 
-    private func promptRemoteConfigImportInput() -> RemoteConfigImportInput? {
+    private func promptRemoteConfigImportInput(
+        initial: RemoteConfigImportInput? = nil,
+        title: String? = nil,
+        informative: String? = nil,
+        confirmButtonTitle: String? = nil) -> RemoteConfigImportInput?
+    {
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 340, height: 142))
 
         let urlLabel = NSTextField(labelWithString: tr("ui.quick.remote.url_label"))
@@ -415,6 +548,7 @@ extension AppViewModel {
 
         let urlField = NSTextField(frame: NSRect(x: 0, y: 98, width: 340, height: 24))
         urlField.placeholderString = tr("ui.quick.remote.url_placeholder")
+        urlField.stringValue = initial?.urlString ?? ""
 
         let fileLabel = NSTextField(labelWithString: tr("ui.quick.remote.filename_label"))
         fileLabel.font = .systemFont(ofSize: T.FontSize.callout, weight: .medium)
@@ -422,6 +556,7 @@ extension AppViewModel {
 
         let fileField = NSTextField(frame: NSRect(x: 0, y: 50, width: 340, height: 24))
         fileField.placeholderString = tr("ui.quick.remote.filename_placeholder")
+        fileField.stringValue = initial?.fileName ?? ""
 
         let separator = NSBox(frame: NSRect(x: 0, y: 38, width: 340, height: 1))
         separator.boxType = .separator
@@ -431,7 +566,7 @@ extension AppViewModel {
             target: nil,
             action: nil)
         autoUpdateCheckbox.frame = NSRect(x: 0, y: 8, width: 140, height: 22)
-        autoUpdateCheckbox.state = .on
+        autoUpdateCheckbox.state = (initial?.autoUpdateEnabled ?? true) ? .on : .off
 
         let intervalUnit = NSTextField(labelWithString: tr("ui.quick.remote.interval_unit"))
         intervalUnit.font = .systemFont(ofSize: T.FontSize.callout, weight: .regular)
@@ -439,7 +574,9 @@ extension AppViewModel {
         intervalUnit.frame = NSRect(x: 306, y: 12, width: 34, height: 16)
 
         let intervalField = NSTextField(frame: NSRect(x: 252, y: 8, width: 50, height: 22))
-        intervalField.stringValue = "\(RemoteConfigSubscription.defaultAutoUpdateIntervalHours)"
+        let initialIntervalHours = initial?.autoUpdateIntervalHours
+            ?? RemoteConfigSubscription.defaultAutoUpdateIntervalHours
+        intervalField.stringValue = "\(initialIntervalHours)"
         intervalField.alignment = .center
 
         let eachLabel = NSTextField(labelWithString: tr("ui.quick.remote.interval_each"))
@@ -459,9 +596,10 @@ extension AppViewModel {
 
         let response = self.runModalAlert(
             style: .informational,
-            message: tr("ui.quick.import_remote_config"),
-            informative: tr("app.config.remote_import.prompt"),
-            buttons: [tr("ui.action.import"), tr("ui.action.cancel")]) { $0.accessoryView = container }
+            message: title ?? tr("ui.quick.import_remote_config"),
+            informative: informative ?? tr("app.config.remote_import.prompt"),
+            buttons: [confirmButtonTitle ?? tr("ui.action.import"), tr("ui.action.cancel")])
+        { $0.accessoryView = container }
         guard response == .alertFirstButtonReturn else { return nil }
 
         let autoUpdate = autoUpdateCheckbox.state == .on
