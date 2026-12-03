@@ -1,3 +1,17 @@
+## v0.5.7
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.7-10B981?style=flat-square)
+
+> 远程订阅支持直接编辑，无需删除重新导入即可修改链接、文件名与自动更新设置。
+
+### 📝 更新日志 (Changelog)
+
+**✨ 新功能 (Features)**
+
+- ![New](https://img.shields.io/badge/New-10B981?style=flat-square) **编辑远程订阅**：在配置列表中右键远程订阅，选择「编辑订阅…」即可修改订阅链接、文件名、自动更新开关与更新间隔。更换链接时会先下载并校验新内容，失败时订阅保持原样；重命名正在使用的配置会自动切换到新文件，已绑定的 Wi-Fi 规则也会同步更新。
+
+---
+
 ## v0.5.6
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.6-10B981?style=flat-square)
