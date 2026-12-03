@@ -272,6 +272,17 @@ struct ConfigImportService {
 
     @discardableResult
     func writeConfigData(_ data: Data, to targetURL: URL) throws -> Bool {
+        try self.validateConfigData(data)
+
+        if let existing = try? Data(contentsOf: targetURL), existing == data {
+            return false
+        }
+
+        try data.write(to: targetURL, options: .atomic)
+        return true
+    }
+
+    func validateConfigData(_ data: Data) throws {
         guard !data.isEmpty else {
             throw NSError(
                 domain: "ClashBar.ConfigImport",
@@ -290,13 +301,6 @@ struct ConfigImportService {
                 code: 422,
                 userInfo: [NSLocalizedDescriptionKey: message])
         }
-
-        if let existing = try? Data(contentsOf: targetURL), existing == data {
-            return false
-        }
-
-        try data.write(to: targetURL, options: .atomic)
-        return true
     }
 
     private func validateClashConfigData(_ data: Data) -> Bool {
@@ -442,6 +446,10 @@ final class ConfigService {
     @discardableResult
     func writeConfigData(_ data: Data, to targetURL: URL) throws -> Bool {
         try self.configImportService.writeConfigData(data, to: targetURL)
+    }
+
+    func validateConfigData(_ data: Data) throws {
+        try self.configImportService.validateConfigData(data)
     }
 
     func normalizedConfigFileName(_ fileName: String, fallback: String? = nil) -> String? {

@@ -103,19 +103,32 @@ extension AppViewModel {
             return
         }
 
-        // Download before touching anything on disk so a bad URL leaves the subscription intact.
+        // Download and validate before touching anything on disk so a bad URL leaves the subscription intact.
         var downloadedData: Data?
         if urlChanged {
+            // Show progress in the menu and keep manual/auto refreshes of this entry from racing the edit.
+            self.setRemoteConfigMenuState(for: fileName, phase: .refreshing)
+            defer {
+                if self.remoteConfigMenuState(for: fileName).phase == .refreshing {
+                    self.setRemoteConfigMenuState(for: fileName, phase: .idle)
+                }
+            }
             do {
                 let userAgent = await remoteSubscriptionUserAgent()
-                downloadedData = try await downloadRemoteConfigData(from: remoteURL, userAgent: userAgent)
+                let data = try await downloadRemoteConfigData(from: remoteURL, userAgent: userAgent)
+                try self.validateConfigData(data)
+                downloadedData = data
             } catch {
                 self.presentRemoteConfigEditFailure(
                     tr("log.config.import_remote.failed", newFileName, error.localizedDescription))
                 return
             }
-            // The subscription may have been deleted or edited while downloading.
-            guard self.remoteConfigSubscriptions[fileName] == current else { return }
+        }
+
+        // The subscription may have been deleted or re-pointed while the prompt or download was pending.
+        guard let latest = self.remoteConfigSubscriptions[fileName], latest.urlString == current.urlString else {
+            self.presentRemoteConfigEditFailure(tr("app.config.remote_edit.changed", fileName))
+            return
         }
 
         let wasSelected = configService.selectedConfig?.lastPathComponent == fileName
@@ -136,9 +149,13 @@ extension AppViewModel {
             do {
                 didWriteData = try self.writeConfigData(downloadedData, to: newURL)
             } catch {
-                appendLog(
-                    level: "error",
-                    message: tr("log.config.import_remote.failed", newFileName, error.localizedDescription))
+                // Roll back the rename so the file and its subscription stay consistent.
+                if isRenaming {
+                    try? FileManager.default.moveItem(at: newURL, to: oldURL)
+                }
+                self.presentRemoteConfigEditFailure(
+                    tr("log.config.import_remote.failed", newFileName, error.localizedDescription))
+                return
             }
         }
 
@@ -147,7 +164,7 @@ extension AppViewModel {
             urlString: remoteURL.absoluteString,
             autoUpdateEnabled: input.autoUpdateEnabled,
             autoUpdateIntervalHours: input.autoUpdateIntervalHours,
-            lastUpdateCheckAt: urlChanged ? Date() : current.lastUpdateCheckAt)
+            lastUpdateCheckAt: urlChanged ? Date() : latest.lastUpdateCheckAt)
         self.remoteConfigSubscriptions.removeValue(forKey: fileName)
         self.remoteConfigSubscriptions[newFileName] = updated
         self.persistRemoteConfigSubscriptions()
@@ -172,6 +189,10 @@ extension AppViewModel {
         self.refreshConfigStateAfterMutation()
         self.syncConfigSignatureSnapshotToMonitorBaseline()
         self.restartRemoteConfigBackgroundTasksIfNeeded()
+        self.setRemoteConfigMenuState(
+            for: newFileName,
+            phase: .idle,
+            updatedAt: self.remoteConfigUpdatedAt(for: newFileName))
 
         appendLog(level: "info", message: tr("log.config.remote_edit.success", newFileName))
 
@@ -624,6 +645,10 @@ extension AppViewModel {
 
     func isSupportedRemoteConfigURL(_ url: URL) -> Bool {
         configService.isSupportedRemoteConfigURL(url)
+    }
+
+    private func validateConfigData(_ data: Data) throws {
+        try configService.validateConfigData(data)
     }
 
     private func downloadRemoteConfigData(from remoteURL: URL, userAgent: String? = nil) async throws -> Data {

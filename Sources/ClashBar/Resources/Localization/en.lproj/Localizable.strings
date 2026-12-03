@@ -441,6 +441,7 @@
 "app.config.remote_edit.failure.title" = "Subscription Update Failed";
 "app.config.remote_edit.name_conflict" = "A config file with this name already exists: %@";
 "app.config.remote_edit.rename_failed" = "Failed to rename %@: %@";
+"app.config.remote_edit.changed" = "%@ was changed or deleted while saving. Please try again.";
 "log.config.remote_edit.success" = "Updated subscription: %@";
 "app.config.delete.title" = "Delete %@";
 "app.config.delete.message" = "This will permanently delete the config file. If it is a remote subscription, the subscription metadata will also be removed.";
