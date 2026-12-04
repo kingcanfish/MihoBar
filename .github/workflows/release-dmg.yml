@@ -145,6 +145,10 @@ jobs:
             if git ls-remote --tags origin "refs/tags/${tag}" | grep -q .; then
               echo "Tag ${tag} already exists on origin, reusing it."
             else
+              if [[ "${DRY_RUN:-false}" == "true" ]]; then
+                echo "Dry run: tag ${tag} does not exist; refusing to create it." >&2
+                exit 1
+              fi
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
               git tag "$tag"
