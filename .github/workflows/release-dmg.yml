@@ -21,6 +21,11 @@ on:
           - patch
           - minor
           - major
+      dry_run:
+        description: 'Only check whether the release is complete; never build or publish.'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   prepare-version:
@@ -33,6 +38,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       build_number: ${{ steps.version.outputs.build_number }}
       already_released: ${{ steps.existing.outputs.already_released }}
+      dry_run: ${{ steps.version.outputs.dry_run }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -45,6 +51,7 @@ jobs:
         env:
           INPUT_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
           INPUT_BUMP: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.bump || 'auto' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
         run: |
           set -euo pipefail
 
@@ -149,6 +156,7 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "build_number=${version}" >> "$GITHUB_OUTPUT"
+          echo "dry_run=${DRY_RUN:-false}" >> "$GITHUB_OUTPUT"
 
       - name: Check whether the release is already published
         id: existing
@@ -183,9 +191,16 @@ jobs:
 
           echo "already_released=false" >> "$GITHUB_OUTPUT"
 
+      - name: Summarize dry run
+        if: steps.version.outputs.dry_run == 'true'
+        env:
+          ALREADY_RELEASED: ${{ steps.existing.outputs.already_released }}
+        run: |
+          echo "Dry run: already_released=${ALREADY_RELEASED}" >> "$GITHUB_STEP_SUMMARY"
+
   build-dmg:
     needs: prepare-version
-    if: needs.prepare-version.outputs.already_released != 'true'
+    if: needs.prepare-version.outputs.already_released != 'true' && needs.prepare-version.outputs.dry_run != 'true'
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -260,7 +275,7 @@ jobs:
 
   release:
     needs: [prepare-version, build-dmg]
-    if: needs.prepare-version.outputs.already_released != 'true'
+    if: needs.prepare-version.outputs.already_released != 'true' && needs.prepare-version.outputs.dry_run != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
