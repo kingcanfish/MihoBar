@@ -32,6 +32,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       build_number: ${{ steps.version.outputs.build_number }}
+      already_released: ${{ steps.existing.outputs.already_released }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -149,10 +150,45 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "build_number=${version}" >> "$GITHUB_OUTPUT"
 
+      - name: Check whether the release is already published
+        id: existing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          release_complete() {
+            local assets suffix
+            assets="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq 'select(.isDraft == false) | .assets[].name' 2>/dev/null || true)"
+            for suffix in apple-silicon apple-silicon-no-core intel intel-no-core; do
+              grep -Fxq "MihoBar-${VERSION}-${suffix}.dmg" <<< "$assets" || return 1
+              grep -Fxq "MihoBar-${VERSION}-${suffix}.dmg.sha256" <<< "$assets" || return 1
+            done
+          }
+
+          # The tag is often pushed right before the local release finishes uploading.
+          # Wait up to a minute so this run does not rebuild and overwrite those assets.
+          for attempt in 1 2 3 4; do
+            if release_complete; then
+              echo "already_released=true" >> "$GITHUB_OUTPUT"
+              echo "Release ${TAG} already has all 4 DMGs; skipping build and publish." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            [[ "$attempt" == 4 ]] && break
+            sleep 15
+          done
+
+          echo "already_released=false" >> "$GITHUB_OUTPUT"
+
   build-dmg:
     needs: prepare-version
+    if: needs.prepare-version.outputs.already_released != 'true'
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - target_arch: arm64
@@ -224,6 +260,7 @@ jobs:
 
   release:
     needs: [prepare-version, build-dmg]
+    if: needs.prepare-version.outputs.already_released != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
