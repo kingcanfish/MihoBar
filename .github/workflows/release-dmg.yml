@@ -21,6 +21,11 @@ on:
           - patch
           - minor
           - major
+      dry_run:
+        description: 'Only check whether the release is complete; never build or publish.'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   prepare-version:
@@ -32,6 +37,8 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       build_number: ${{ steps.version.outputs.build_number }}
+      already_released: ${{ steps.existing.outputs.already_released }}
+      dry_run: ${{ steps.version.outputs.dry_run }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -44,6 +51,7 @@ jobs:
         env:
           INPUT_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
           INPUT_BUMP: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.bump || 'auto' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
         run: |
           set -euo pipefail
 
@@ -137,6 +145,10 @@ jobs:
             if git ls-remote --tags origin "refs/tags/${tag}" | grep -q .; then
               echo "Tag ${tag} already exists on origin, reusing it."
             else
+              if [[ "${DRY_RUN:-false}" == "true" ]]; then
+                echo "Dry run: tag ${tag} does not exist; refusing to create it." >&2
+                exit 1
+              fi
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
               git tag "$tag"
@@ -148,11 +160,54 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "build_number=${version}" >> "$GITHUB_OUTPUT"
+          echo "dry_run=${DRY_RUN:-false}" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether the release is already published
+        id: existing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          release_complete() {
+            local assets suffix
+            assets="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq 'select(.isDraft == false) | .assets[].name' 2>/dev/null || true)"
+            for suffix in apple-silicon apple-silicon-no-core intel intel-no-core; do
+              grep -Fxq "MihoBar-${VERSION}-${suffix}.dmg" <<< "$assets" || return 1
+              grep -Fxq "MihoBar-${VERSION}-${suffix}.dmg.sha256" <<< "$assets" || return 1
+            done
+          }
+
+          # The tag is often pushed right before the local release finishes uploading.
+          # Wait up to a minute so this run does not rebuild and overwrite those assets.
+          for attempt in 1 2 3 4; do
+            if release_complete; then
+              echo "already_released=true" >> "$GITHUB_OUTPUT"
+              echo "Release ${TAG} already has all 4 DMGs; skipping build and publish." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            [[ "$attempt" == 4 ]] && break
+            sleep 15
+          done
+
+          echo "already_released=false" >> "$GITHUB_OUTPUT"
+
+      - name: Summarize dry run
+        if: steps.version.outputs.dry_run == 'true'
+        env:
+          ALREADY_RELEASED: ${{ steps.existing.outputs.already_released }}
+        run: |
+          echo "Dry run: already_released=${ALREADY_RELEASED}" >> "$GITHUB_STEP_SUMMARY"
 
   build-dmg:
     needs: prepare-version
+    if: needs.prepare-version.outputs.already_released != 'true' && needs.prepare-version.outputs.dry_run != 'true'
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - target_arch: arm64
@@ -224,6 +279,7 @@ jobs:
 
   release:
     needs: [prepare-version, build-dmg]
+    if: needs.prepare-version.outputs.already_released != 'true' && needs.prepare-version.outputs.dry_run != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
