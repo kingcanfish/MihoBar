@@ -182,7 +182,7 @@ jobs:
           }
 
           # The tag is often pushed right before the local release finishes uploading.
-          # Wait up to a minute so this run does not rebuild and overwrite those assets.
+          # Wait up to 45 seconds so this run does not rebuild and overwrite those assets.
           for attempt in 1 2 3 4; do
             if release_complete; then
               echo "already_released=true" >> "$GITHUB_OUTPUT"
@@ -205,28 +205,11 @@ jobs:
   build-dmg:
     needs: prepare-version
     if: needs.prepare-version.outputs.already_released != 'true' && needs.prepare-version.outputs.dry_run != 'true'
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - target_arch: arm64
-            dmg_suffix: apple-silicon
-            artifact_name: dmg-arm64
-            bundle_mihomo_binary: '1'
-          - target_arch: arm64
-            dmg_suffix: apple-silicon-no-core
-            artifact_name: dmg-arm64-no-core
-            bundle_mihomo_binary: '0'
-          - target_arch: x86_64
-            dmg_suffix: intel
-            artifact_name: dmg-x86_64
-            bundle_mihomo_binary: '1'
-          - target_arch: x86_64
-            dmg_suffix: intel-no-core
-            artifact_name: dmg-x86_64-no-core
-            bundle_mihomo_binary: '0'
+    # All four variants build sequentially on one runner: hosted macOS capacity is
+    # scarce, and parallel matrix jobs were repeatedly cancelled after 15 minutes
+    # with "The job was not acquired by Runner of type hosted".
     runs-on: macos-15
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -251,30 +234,43 @@ jobs:
             exit 1
           fi
 
-      - name: Build app
+      - name: Build dmgs
         shell: bash
+        env:
+          APP_VERSION: ${{ needs.prepare-version.outputs.version }}
+          BUILD_NUMBER: ${{ needs.prepare-version.outputs.build_number }}
         run: |
-          APP_VERSION="${{ needs.prepare-version.outputs.version }}" \
-          BUILD_NUMBER="${{ needs.prepare-version.outputs.build_number }}" \
-          PREPARE_MIHOMO_BINARY="${{ matrix.bundle_mihomo_binary }}" \
-          BUNDLE_MIHOMO_BINARY="${{ matrix.bundle_mihomo_binary }}" \
-          TARGET_ARCH="${{ matrix.target_arch }}" \
-          ./Scripts/build.sh app
+          set -euo pipefail
 
-      - name: Build dmg
-        shell: bash
-        run: |
-          APP_VERSION="${{ needs.prepare-version.outputs.version }}" \
-          DMG_SUFFIX="${{ matrix.dmg_suffix }}" \
-          ./Scripts/build.sh dmg
+          # No-core variants first, so a bundled mihomo from a core build never leaks into them.
+          # Format: target_arch dmg_suffix bundle_mihomo_binary
+          variants=(
+            "arm64 apple-silicon-no-core 0"
+            "x86_64 intel-no-core 0"
+            "arm64 apple-silicon 1"
+            "x86_64 intel 1"
+          )
+
+          for variant in "${variants[@]}"; do
+            read -r arch suffix bundle <<< "$variant"
+            echo "::group::Build ${suffix} (${arch}, bundle_mihomo=${bundle})"
+            PREPARE_MIHOMO_BINARY="$bundle" \
+            BUNDLE_MIHOMO_BINARY="$bundle" \
+            TARGET_ARCH="$arch" \
+            ./Scripts/build.sh app
+            DMG_SUFFIX="$suffix" ./Scripts/build.sh dmg
+            test -f "dist/MihoBar-${APP_VERSION}-${suffix}.dmg"
+            test -f "dist/MihoBar-${APP_VERSION}-${suffix}.dmg.sha256"
+            echo "::endgroup::"
+          done
 
       - name: Upload dmg artifact
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact_name }}
+          name: dmg-all
           path: |
-            dist/MihoBar-${{ needs.prepare-version.outputs.version }}-${{ matrix.dmg_suffix }}.dmg
-            dist/MihoBar-${{ needs.prepare-version.outputs.version }}-${{ matrix.dmg_suffix }}.dmg.sha256
+            dist/MihoBar-${{ needs.prepare-version.outputs.version }}-*.dmg
+            dist/MihoBar-${{ needs.prepare-version.outputs.version }}-*.dmg.sha256
           if-no-files-found: error
 
   release:
