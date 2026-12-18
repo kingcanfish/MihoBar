@@ -5,8 +5,7 @@ private typealias T = MenuBarLayoutTokens
 
 /// Traffic summary at the top of the proxy tab. Kept as its own view so the once-per-second
 /// traffic updates re-render only this card instead of the whole proxy tab (groups, node popover).
-struct ProxyTrafficOverviewView: TranslatingView {
-    @EnvironmentObject var appViewModel: AppViewModel
+struct ProxyTrafficOverviewView: LocalizedView {
     @EnvironmentObject var trafficStore: TrafficStore
     @EnvironmentObject var connectionsStore: ConnectionsStore
 

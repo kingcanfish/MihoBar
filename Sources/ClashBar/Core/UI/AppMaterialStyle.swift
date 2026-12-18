@@ -69,11 +69,15 @@ extension View {
     }
 }
 
-protocol TranslatingView: View {
+/// Views that only need localized strings. Unlike `TranslatingView`, conforming does not force a
+/// view to observe `AppViewModel`, whose every publish would re-render it.
+protocol LocalizedView: View {}
+
+protocol TranslatingView: LocalizedView {
     var appViewModel: AppViewModel { get }
 }
 
-extension TranslatingView {
+extension LocalizedView {
     func tr(_ key: String) -> String {
         L10n.t(key)
     }
