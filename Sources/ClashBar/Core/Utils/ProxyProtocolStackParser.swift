@@ -460,7 +460,9 @@ enum ProxyProtocolStackParser {
         guard let attrs = try? fileManager.attributesOfItem(atPath: resolvedPath) else { return nil }
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
         let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        return "\(size):\(Int64((mtime * 1000).rounded()))"
+        // The resolved path is part of the signature so re-pointing a link to another file with
+        // the same size and mtime still counts as a change.
+        return "\(resolvedPath):\(size):\(Int64((mtime * 1000).rounded()))"
     }
 
     private static func readUTF8Text(at url: URL) -> String? {
