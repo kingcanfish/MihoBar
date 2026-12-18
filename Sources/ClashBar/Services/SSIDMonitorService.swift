@@ -264,25 +264,41 @@ extension SSIDMonitorService: CLLocationManagerDelegate {
     }
 }
 
+/// CoreWLAN calls these on its own queue, while `start` / `refresh` touch the same state from the
+/// main thread; every callback hops to main first.
 extension SSIDMonitorService: CWEventDelegate {
     func clientConnectionInterrupted() {
-        self.emitCurrentSnapshot()
+        self.onMain { $0.emitCurrentSnapshot() }
     }
 
     func clientConnectionInvalidated() {
-        self.wifiClient.delegate = nil
-        self.monitoredEventTypesStarted.removeAll()
-        self.wifiClient = CWWiFiClient()
-        self.wifiClient.delegate = self
-        self.startMonitoringEventsIfNeeded()
-        self.emitCurrentSnapshot()
+        self.onMain { service in
+            service.wifiClient.delegate = nil
+            service.monitoredEventTypesStarted.removeAll()
+            service.wifiClient = CWWiFiClient()
+            service.wifiClient.delegate = service
+            service.startMonitoringEventsIfNeeded()
+            service.emitCurrentSnapshot()
+        }
     }
 
     func ssidDidChangeForWiFiInterface(withName interfaceName: String) {
-        self.emitCurrentSnapshot()
+        self.onMain { $0.emitCurrentSnapshot() }
     }
 
     func linkDidChangeForWiFiInterface(withName interfaceName: String) {
-        self.emitCurrentSnapshot()
+        self.onMain { $0.emitCurrentSnapshot() }
+    }
+
+    private func onMain(_ work: @escaping (SSIDMonitorService) -> Void) {
+        if Thread.isMainThread {
+            work(self)
+            return
+        }
+        nonisolated(unsafe) let service = self
+        nonisolated(unsafe) let work = work
+        DispatchQueue.main.async {
+            work(service)
+        }
     }
 }
