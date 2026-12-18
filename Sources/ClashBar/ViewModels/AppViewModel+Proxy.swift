@@ -301,9 +301,7 @@ extension AppViewModel {
         if self.groupLatencyLoading.contains(group) {
             return true
         }
-        return self.proxyGroups.contains { candidate in
-            self.groupLatencyLoading.contains(candidate.name) && candidate.all.contains(node)
-        }
+        return proxyStore.nodesInGroupLatencyTest.contains(node)
     }
 
     func refreshProxyLatency(group: String, node: String) async {

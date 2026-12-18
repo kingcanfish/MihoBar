@@ -7,6 +7,7 @@ final class ProxyStore: ObservableObject {
         willSet { self.publishChangeIfNeeded(current: self.proxyGroups, next: newValue) }
         didSet {
             guard oldValue != self.proxyGroups else { return }
+            self.nodesInGroupLatencyTestCache = nil
             self.proxyGroupsByName = Dictionary(
                 self.proxyGroups.map { ($0.name, $0) },
                 uniquingKeysWith: { first, _ in first })
@@ -22,6 +23,28 @@ final class ProxyStore: ObservableObject {
 
     var groupLatencyLoading: Set<String> = [] {
         willSet { self.publishChangeIfNeeded(current: self.groupLatencyLoading, next: newValue) }
+        didSet {
+            guard oldValue != self.groupLatencyLoading else { return }
+            self.nodesInGroupLatencyTestCache = nil
+        }
+    }
+
+    private var nodesInGroupLatencyTestCache: Set<String>?
+
+    /// Members of every group whose latency test is in flight. Rows ask per render, so the union
+    /// is built once per change of `groupLatencyLoading` or `proxyGroups`.
+    var nodesInGroupLatencyTest: Set<String> {
+        if let cached = self.nodesInGroupLatencyTestCache {
+            return cached
+        }
+        var nodes: Set<String> = []
+        if !self.groupLatencyLoading.isEmpty {
+            for group in self.proxyGroups where self.groupLatencyLoading.contains(group.name) {
+                nodes.formUnion(group.all)
+            }
+        }
+        self.nodesInGroupLatencyTestCache = nodes
+        return nodes
     }
 
     var isTestingAllGroupLatencies = false {
