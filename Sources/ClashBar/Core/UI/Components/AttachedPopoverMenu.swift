@@ -344,7 +344,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         context.coordinator.maxHeight = self.maxHeight
         context.coordinator.updateAllowsKeyFocus(self.allowsKeyFocus)
         context.coordinator.onVisibilityChanged = self.onVisibilityChanged
-        context.coordinator.hostingController.rootView = self.content
+        context.coordinator.updateContent(self.content)
         context.coordinator.sync(anchorView: nsView)
     }
 
@@ -361,8 +361,11 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         var maxHeight: CGFloat?
         var onVisibilityChanged: ((Bool) -> Void)?
 
-        let panel: SideAttachedMenuPanel
-        let hostingController: NSHostingController<Content>
+        /// Created on first show: every group row has a coordinator, and most rows never open
+        /// their popover during a panel session.
+        private var panel: SideAttachedMenuPanel?
+        private var hostingController: NSHostingController<Content>?
+        private var content: Content
         /// Glass wrapper on macOS 26+ (retained here; the panel only holds it while shown).
         private var containerController: NSViewController?
         private let shadowMargin = PanelGlassContainerController.effectiveShadowMargin
@@ -400,50 +403,66 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
             self.suppressAutoOpen = suppressAutoOpen
             self.allowsKeyFocus = allowsKeyFocus
             self.onVisibilityChanged = onVisibilityChanged
-            self.hostingController = NSHostingController(rootView: content)
-            self.panel = SideAttachedMenuPanel(
+            self.content = content
+            super.init()
+        }
+
+        /// Once created, the hosting view tracks every content change as before (including the
+        /// empty content after closing, which resets the popover's state).
+        func updateContent(_ content: Content) {
+            self.content = content
+            self.hostingController?.rootView = content
+        }
+
+        private func makePanelIfNeeded() -> (SideAttachedMenuPanel, NSHostingController<Content>) {
+            if let panel = self.panel, let hostingController = self.hostingController {
+                return (panel, hostingController)
+            }
+
+            let hostingController = NSHostingController(rootView: self.content)
+            let panel = SideAttachedMenuPanel(
                 contentRect: NSRect(x: 0, y: 0, width: 240, height: 160),
                 styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: true)
 
-            super.init()
-
-            self.panel.isReleasedWhenClosed = false
-            self.panel.isOpaque = false
-            self.panel.backgroundColor = .clear
+            panel.isReleasedWhenClosed = false
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
             // macOS 26+: native glass draws the shadow inside a transparent margin (see
             // PanelGlassContainerController); the system shadow would add a dark outline.
-            self.panel.hasShadow = PanelGlassContainerController.effectiveShadowMargin == 0
-            self.panel.hidesOnDeactivate = true
-            self.panel.level = .statusBar
-            self.panel.collectionBehavior = [.transient, .moveToActiveSpace, .ignoresCycle]
-            self.panel.allowsKeyWindow = allowsKeyFocus
-            self.panel.becomesKeyOnlyIfNeeded = allowsKeyFocus
-            self.panel.onCancel = { [weak self] in
+            panel.hasShadow = PanelGlassContainerController.effectiveShadowMargin == 0
+            panel.hidesOnDeactivate = true
+            panel.level = .statusBar
+            panel.collectionBehavior = [.transient, .moveToActiveSpace, .ignoresCycle]
+            panel.allowsKeyWindow = self.allowsKeyFocus
+            panel.becomesKeyOnlyIfNeeded = self.allowsKeyFocus
+            panel.onCancel = { [weak self] in
                 self?.deactivateAndClose()
             }
             let container = PanelGlassContainerController.wrapping(
-                self.hostingController,
+                hostingController,
                 cornerRadius: T.panelCornerRadius)
             self.containerController = container
-            self.panel.contentViewController = container
-            self.panel.acceptsMouseMovedEvents = true
+            panel.contentViewController = container
+            panel.acceptsMouseMovedEvents = true
 
+            self.panel = panel
+            self.hostingController = hostingController
             self.installTrackingAreaIfNeeded()
+            return (panel, hostingController)
         }
 
         func updateAllowsKeyFocus(_ allowsKeyFocus: Bool) {
             guard self.allowsKeyFocus != allowsKeyFocus else { return }
             self.allowsKeyFocus = allowsKeyFocus
-            self.panel.allowsKeyWindow = allowsKeyFocus
-            self.panel.becomesKeyOnlyIfNeeded = allowsKeyFocus
+            self.panel?.allowsKeyWindow = allowsKeyFocus
+            self.panel?.becomesKeyOnlyIfNeeded = allowsKeyFocus
         }
 
         func sync(anchorView: NSView) {
             self.anchorView = anchorView
             self.hostWindow = anchorView.window
-            self.installTrackingAreaIfNeeded()
 
             let shouldShow = self.popoverRequested.wrappedValue && !self.suppressAutoOpen.wrappedValue
             if shouldShow {
@@ -465,14 +484,15 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
                 let hostWindow
             else { return }
 
-            self.panel.appearance = hostWindow.effectiveAppearance
-            self.hostingController.view.appearance = hostWindow.effectiveAppearance
+            let (panel, hostingController) = self.makePanelIfNeeded()
+            panel.appearance = hostWindow.effectiveAppearance
+            hostingController.view.appearance = hostWindow.effectiveAppearance
 
-            let wasVisible = self.panel.isVisible
+            let wasVisible = panel.isVisible
             let shouldUpdateFrame = !wasVisible || !self.allowsKeyFocus || !self.hasLockedVisibleFrame
             if shouldUpdateFrame {
-                self.hostingController.view.layoutSubtreeIfNeeded()
-                let fitting = self.hostingController.view.fittingSize
+                hostingController.view.layoutSubtreeIfNeeded()
+                let fitting = hostingController.view.fittingSize
                 guard let anchorContext = PanelAnchorContext.resolve(for: anchorView),
                       let placement = anchorContext.sideAttachedPlacement(
                           contentSize: fitting,
@@ -490,7 +510,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
                 }
 
                 // Placement is for the visible glass; the window extends by the shadow margin.
-                self.panel.setFrame(
+                panel.setFrame(
                     placement.frame.insetBy(dx: -self.shadowMargin, dy: -self.shadowMargin),
                     display: true)
                 self.anchoredTopY = placement.frame.maxY
@@ -505,16 +525,16 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
             self.ensureExclusiveVisibility()
 
             if !wasVisible {
-                self.panel.orderFront(nil)
+                panel.orderFront(nil)
             }
-            ScrollIndicatorPolicy.suppressRecursively(in: self.panel.contentView)
+            ScrollIndicatorPolicy.suppressRecursively(in: panel.contentView)
             self.reportVisibility(true)
             self.startLocalMouseMonitorIfNeeded()
             self.startResignKeyObserverIfNeeded()
         }
 
         private func evaluateAndCloseIfNeeded() {
-            guard self.panel.isVisible else {
+            guard self.panel?.isVisible == true else {
                 self.cancelPendingClose()
                 self.stopLocalMouseMonitor()
                 self.stopResignKeyObserver()
@@ -528,15 +548,15 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         }
 
         func closeNow() {
-            let wasKeyWindow = self.panel.isKeyWindow
+            let wasKeyWindow = self.panel?.isKeyWindow == true
             self.cancelPendingClose()
             self.stopLocalMouseMonitor()
             self.stopResignKeyObserver()
             if wasKeyWindow {
-                self.panel.makeFirstResponder(nil)
+                self.panel?.makeFirstResponder(nil)
             }
-            if self.panel.isVisible {
-                self.panel.orderOut(nil)
+            if self.panel?.isVisible == true {
+                self.panel?.orderOut(nil)
             }
             if wasKeyWindow, let hostWindow = self.hostWindow, hostWindow.isVisible {
                 hostWindow.makeKey()
@@ -555,19 +575,20 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         }
 
         func requestKeyFocus() {
-            guard self.allowsKeyFocus, self.panel.isVisible else { return }
+            guard self.allowsKeyFocus, let panel = self.panel, panel.isVisible else { return }
             if !NSApp.isActive {
                 NSApp.activate(ignoringOtherApps: true)
             }
-            if !self.panel.isKeyWindow {
-                self.panel.makeKey()
+            if !panel.isKeyWindow {
+                panel.makeKey()
             }
         }
 
         func updatePreferredContentHeight(_ contentHeight: CGFloat) {
             guard
                 self.allowsKeyFocus,
-                self.panel.isVisible,
+                let panel = self.panel,
+                panel.isVisible,
                 contentHeight > 0,
                 let anchoredTopY = self.anchoredTopY,
                 let anchoredOriginX = self.anchoredOriginX,
@@ -598,13 +619,13 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
                 height: targetHeight)
             let targetPanelFrame = visibleRect.insetBy(dx: -self.shadowMargin, dy: -self.shadowMargin)
 
-            let heightChanged = abs(self.panel.frame.height - targetPanelFrame.height) > 0.5
-            let originYChanged = abs(self.panel.frame.origin.y - targetPanelFrame.origin.y) > 0.5
+            let heightChanged = abs(panel.frame.height - targetPanelFrame.height) > 0.5
+            let originYChanged = abs(panel.frame.origin.y - targetPanelFrame.origin.y) > 0.5
             guard heightChanged || originYChanged else { return }
 
-            self.panel.setFrame(targetPanelFrame, display: true, animate: false)
+            panel.setFrame(targetPanelFrame, display: true, animate: false)
             self.panelHovering = visibleRect.contains(NSEvent.mouseLocation)
-            ScrollIndicatorPolicy.suppressRecursively(in: self.panel.contentView)
+            ScrollIndicatorPolicy.suppressRecursively(in: panel.contentView)
         }
 
         private func reportVisibility(_ visible: Bool) {
@@ -635,7 +656,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
                 guard let self else { return }
                 self.closeWorkItem = nil
 
-                guard self.panel.isVisible, !self.shouldStayOpen else { return }
+                guard self.panel?.isVisible == true, !self.shouldStayOpen else { return }
                 self.closeNow()
             }
             self.closeWorkItem = work
@@ -652,7 +673,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         private var hasKeyboardFocus: Bool {
             self.hasPendingInput
                 && self.allowsKeyFocus
-                && self.panel.isKeyWindow
+                && self.panel?.isKeyWindow == true
                 && self.hostWindow?.isVisible == true
         }
 
@@ -682,13 +703,13 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         }
 
         private func startResignKeyObserverIfNeeded() {
-            guard self.allowsKeyFocus, !self.observingResignKey else { return }
+            guard self.allowsKeyFocus, !self.observingResignKey, let panel = self.panel else { return }
             self.observingResignKey = true
             NotificationCenter.default.addObserver(
                 self,
                 selector: #selector(self.handlePanelDidResignKey(_:)),
                 name: NSWindow.didResignKeyNotification,
-                object: self.panel)
+                object: panel)
         }
 
         private func stopResignKeyObserver() {
@@ -711,11 +732,11 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         }
 
         private func activityRects() -> (trigger: NSRect, panel: NSRect, bridge: NSRect)? {
-            guard self.panel.isVisible, let anchorView, let hostWindow else { return nil }
+            guard let panel = self.panel, panel.isVisible, let anchorView, let hostWindow else { return nil }
 
             let triggerRectInWindow = anchorView.convert(anchorView.bounds, to: nil)
             let triggerRect = hostWindow.convertToScreen(triggerRectInWindow)
-            let panelRect = self.panel.frame.insetBy(dx: self.shadowMargin, dy: self.shadowMargin)
+            let panelRect = panel.frame.insetBy(dx: self.shadowMargin, dy: self.shadowMargin)
 
             let bridgeMinY = min(triggerRect.minY - self.bridgeVerticalPadding, panelRect.minY)
             let bridgeMaxY = max(triggerRect.maxY + self.bridgeVerticalPadding, panelRect.maxY)
@@ -739,8 +760,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         private func installTrackingAreaIfNeeded() {
             // `.inVisibleRect` keeps the area in sync with the view, so one install is enough;
             // `sync` runs on every anchor hover change and must stay cheap.
-            guard self.panelTrackingArea == nil else { return }
-            let view = self.hostingController.view
+            guard self.panelTrackingArea == nil, let view = self.hostingController?.view else { return }
             let options: NSTrackingArea.Options = [.activeAlways, .mouseEnteredAndExited, .inVisibleRect]
             let tracking = NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil)
             view.addTrackingArea(tracking)
