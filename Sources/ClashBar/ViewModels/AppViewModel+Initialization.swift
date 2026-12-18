@@ -5,10 +5,16 @@ extension AppViewModel {
     func configureManagedProcessCallbacks() {
         self.mihomoBinaryPath = self.processManager.detectedBinaryPath ?? "-"
         if let managedProcess = self.processManager as? MihomoProcessManager {
+            // Lines arrive on the pipe queues; hop to the main actor once per batch, not per line.
+            let pendingLines = PendingLogLines()
             managedProcess.onLog = { [weak self] line in
+                guard pendingLines.append(line) else { return }
                 Task { @MainActor in
+                    let lines = pendingLines.drain()
                     guard self?.isRemoteTarget != true else { return }
-                    self?.appendMihomoLog(level: "info", message: line)
+                    for line in lines {
+                        self?.appendMihomoLog(level: "info", message: line)
+                    }
                 }
             }
             managedProcess.onTermination = { [weak self] code in
@@ -134,5 +140,27 @@ extension AppViewModel {
         }
 
         return error.localizedDescription
+    }
+}
+
+/// Collects core log lines from the pipe queues until the main actor drains them, in arrival order.
+private final class PendingLogLines: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+
+    /// Returns true when the buffer was empty, i.e. the caller must schedule a drain.
+    func append(_ line: String) -> Bool {
+        self.lock.withLock {
+            self.lines.append(line)
+            return self.lines.count == 1
+        }
+    }
+
+    func drain() -> [String] {
+        self.lock.withLock {
+            let drained = self.lines
+            self.lines.removeAll(keepingCapacity: true)
+            return drained
+        }
     }
 }

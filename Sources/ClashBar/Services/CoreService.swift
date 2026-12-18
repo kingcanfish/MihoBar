@@ -131,12 +131,17 @@ private final class LineAccumulator: @unchecked Sendable {
     func append(_ data: Data) -> [String] {
         self.carry.append(data)
         var lines: [String] = []
-        while let newlineIndex = self.carry.firstIndex(of: 0x0A) {
-            let lineData = self.carry.subdata(in: self.carry.startIndex..<newlineIndex)
-            self.carry.removeSubrange(self.carry.startIndex...newlineIndex)
-            if let line = Self.normalize(lineData) {
+        // Walk the buffer with a cursor and trim once per chunk; removing each line as it was
+        // found shifted the remaining bytes once per line.
+        var lineStart = self.carry.startIndex
+        while let newlineIndex = self.carry[lineStart...].firstIndex(of: 0x0A) {
+            if let line = Self.normalize(self.carry[lineStart..<newlineIndex]) {
                 lines.append(line)
             }
+            lineStart = self.carry.index(after: newlineIndex)
+        }
+        if lineStart > self.carry.startIndex {
+            self.carry.removeSubrange(self.carry.startIndex..<lineStart)
         }
         return lines
     }
