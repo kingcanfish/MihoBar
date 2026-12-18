@@ -39,7 +39,7 @@ extension AppViewModel {
             appendLog(level: "error", message: tr("log.providers.fetch_rule_failed", error.localizedDescription))
         }
 
-        await self.refreshProvidersAndRules()
+        await self.refreshProvidersAndRules(forceProtocolStackReload: true)
     }
 
     func updateProxyProvider(name: String) async {
@@ -80,7 +80,7 @@ extension AppViewModel {
                 tr("log.providers.proxy_update_failed", name, error.localizedDescription)
             })
 
-        await self.refreshProvidersAndRules()
+        await self.refreshProvidersAndRules(forceProtocolStackReload: true)
     }
 
     /// Pulls one provider's detail so its row (updated time, node count) reflects the update
@@ -255,7 +255,9 @@ extension AppViewModel {
             updatedAt: Date())
     }
 
-    func refreshProvidersAndRules() async {
+    /// Periodic refreshes reparse the node protocol stacks only when a tracked config or provider
+    /// file changed on disk; explicit provider updates force a reparse.
+    func refreshProvidersAndRules(forceProtocolStackReload: Bool = false) async {
         await runRefresh {
             let client = try self.clientOrThrow()
             async let proxyProvidersTask: ProviderSummary = client.request(.proxyProviders)
@@ -290,7 +292,7 @@ extension AppViewModel {
 
             let currentNames = Set(filteredProxyProviders.keys)
             self.providerUpdating = self.providerUpdating.intersection(currentNames)
-            self.refreshProxyNodeProtocolStacksIfNeeded(force: true)
+            self.refreshProxyNodeProtocolStacksIfNeeded(force: forceProtocolStackReload)
         }
     }
 
@@ -338,7 +340,7 @@ extension AppViewModel {
     private func runSingleProviderUpdate(actionName: String, operation: @escaping () async throws -> Void) async {
         await runNoResponseAction(actionName) {
             try await operation()
-            await self.refreshProvidersAndRules()
+            await self.refreshProvidersAndRules(forceProtocolStackReload: true)
         }
     }
 }
