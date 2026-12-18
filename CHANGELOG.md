@@ -1,3 +1,17 @@
+## v0.5.8
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.8-10B981?style=flat-square)
+
+> 节点列表可直接看到每个节点的服务器地址，点击即可复制。
+
+### 📝 更新日志 (Changelog)
+
+**✨ 新功能 (Features)**
+
+- ![New](https://img.shields.io/badge/New-10B981?style=flat-square) **节点列表显示节点地址**：节点弹窗在协议后显示节点的服务器地址，配置中写的是域名就显示域名、是 IP 就显示 IP；过长的地址会中间截断，点击即可复制完整地址。可通过弹窗顶部的按钮显示或隐藏，搜索节点时也会匹配地址。
+
+---
+
 ## v0.5.7
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.7-10B981?style=flat-square)
