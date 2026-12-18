@@ -9,7 +9,19 @@ final class StatusItemContentView {
     private let textContainerWidth: CGFloat = 43
     private let textLineHeight: CGFloat = 11
 
-    private static let renderScales: [CGFloat] = [1, 2, 3]
+    /// macOS displays back at 1x or 2x; a 3x bitmap was drawn every refresh and never used.
+    private static let renderScales: [CGFloat] = [1, 2]
+
+    private static let speedTextAttributes: [NSAttributedString.Key: Any] = {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .right
+        paragraph.lineBreakMode = .byTruncatingHead
+        return [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: MenuBarLayoutTokens.FontSize.statusBar, weight: .semibold),
+            .foregroundColor: NSColor.black,
+            .paragraphStyle: paragraph,
+        ]
+    }()
 
     private var currentDisplay: MenuBarDisplay?
     private var cachedRunBrandStatusIconImage: NSImage?
@@ -193,15 +205,7 @@ final class StatusItemContentView {
     }
 
     private func drawSpeedText(_ speed: SpeedLayout, pointSize: NSSize) {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .right
-        paragraph.lineBreakMode = .byTruncatingHead
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: MenuBarLayoutTokens.FontSize.statusBar, weight: .semibold),
-            .foregroundColor: NSColor.black,
-            .paragraphStyle: paragraph,
-        ]
-
+        let attributes = Self.speedTextAttributes
         let stackHeight = self.textLineHeight * 2
         let stackOriginY = floor((pointSize.height - stackHeight) / 2)
         let upRect = CGRect(
