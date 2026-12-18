@@ -256,6 +256,8 @@ final class AppViewModel: ObservableObject {
     @Published var settingsErrorMessage: String?
     @Published var settingsSavedMessage: String?
     var lastSyncedEditableSettings: EditableSettingsSnapshot?
+    /// Last snapshot written to defaults; identical snapshots are not re-encoded on every poll.
+    var lastPersistedEditableSettings: EditableSettingsSnapshot?
     var preserveLocalSettingsOnNextSync = false
     var pendingConfigSwitchOverlaySettings: EditableSettingsSnapshot?
     var pendingAppLaunchOverlaySettings: EditableSettingsSnapshot?

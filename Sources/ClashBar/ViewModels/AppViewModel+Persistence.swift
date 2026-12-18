@@ -80,7 +80,10 @@ extension AppViewModel {
 
     func persistEditableSettingsSnapshot() {
         guard !suppressSettingsPersistence, !self.isRemoteTarget else { return }
-        self.encodeToDefaults(currentEditableSettingsSnapshot(), key: editableSettingsSnapshotKey)
+        let snapshot = currentEditableSettingsSnapshot()
+        guard snapshot != self.lastPersistedEditableSettings else { return }
+        self.encodeToDefaults(snapshot, key: editableSettingsSnapshotKey)
+        self.lastPersistedEditableSettings = snapshot
     }
 
     func loadPersistedEditableSettingsSnapshot() -> EditableSettingsSnapshot? {

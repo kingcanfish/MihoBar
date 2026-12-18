@@ -224,7 +224,7 @@ extension AppViewModel {
                     proxyGroupsTask,
                     providersTask)
 
-                self.version = versionInfo.version
+                self.assignIfChanged(\.version, versionInfo.version)
                 self.applyRuntimeConfigSnapshot(configSnapshot)
                 self.noteProxyProvidersAPIAvailability(error: providersResult.error)
                 self.applyProxyGroupsResponse(
@@ -232,7 +232,7 @@ extension AppViewModel {
                     proxyProviders: providersResult.providers)
             } else {
                 let (versionInfo, configSnapshot) = try await (versionTask, configTask)
-                self.version = versionInfo.version
+                self.assignIfChanged(\.version, versionInfo.version)
                 self.applyRuntimeConfigSnapshot(configSnapshot)
             }
         }
@@ -248,17 +248,19 @@ extension AppViewModel {
     private func applyRuntimeConfigSnapshot(_ config: ConfigSnapshot) {
         let remoteMode = normalizeMode(config.mode)
         if let remoteMode {
-            currentMode = remoteMode
+            self.assignIfChanged(\.currentMode, remoteMode)
         }
-        logLevel = config.logLevel ?? logLevel
+        self.assignIfChanged(\.logLevel, config.logLevel ?? logLevel)
 
-        port = config.port
-        socksPort = config.socksPort
-        redirPort = config.redirPort
-        tproxyPort = config.tproxyPort
-        mixedPort = config.mixedPort ?? 0
+        // `@Published` notifies even for equal values; this runs on every poll, so unchanged
+        // fields must not invalidate every view observing the model.
+        self.assignIfChanged(\.port, config.port)
+        self.assignIfChanged(\.socksPort, config.socksPort)
+        self.assignIfChanged(\.redirPort, config.redirPort)
+        self.assignIfChanged(\.tproxyPort, config.tproxyPort)
+        self.assignIfChanged(\.mixedPort, config.mixedPort ?? 0)
 
-        tunStack = config.tun?.stack?.trimmedNonEmpty ?? tunStack
+        self.assignIfChanged(\.tunStack, config.tun?.stack?.trimmedNonEmpty ?? tunStack)
 
         if !self.isRemoteTarget, let externalController = config.externalController {
             applyExternalControllerFromConfig(externalController)

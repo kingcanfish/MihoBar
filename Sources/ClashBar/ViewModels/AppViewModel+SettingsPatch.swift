@@ -274,7 +274,13 @@ extension AppViewModel {
     {
         for (stateKeyPath, snapshotKeyPath) in fields {
             guard self[keyPath: stateKeyPath] == previous[keyPath: snapshotKeyPath] else { continue }
-            self[keyPath: stateKeyPath] = incoming[keyPath: snapshotKeyPath]
+            self.assignIfChanged(stateKeyPath, incoming[keyPath: snapshotKeyPath])
         }
+    }
+
+    /// Writes only real changes: `@Published` fires `objectWillChange` on every assignment.
+    func assignIfChanged<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<AppViewModel, Value>, _ value: Value) {
+        guard self[keyPath: keyPath] != value else { return }
+        self[keyPath: keyPath] = value
     }
 }
