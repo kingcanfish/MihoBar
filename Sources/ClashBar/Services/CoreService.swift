@@ -8,22 +8,22 @@ enum CoreLifecycleStatus: Equatable {
     case failed(reason: String)
 }
 
+/// Core process control. Lifecycle work blocks (process launch, waits, config test runs), so the
+/// async operations run on the manager's own queues; only `stopImmediately` blocks its caller,
+/// for app termination.
+///
+/// Keep the blocking implementations under other names: a synchronous method named like an
+/// async requirement satisfies it, and callers on the main actor would then run it on the main
+/// thread.
 protocol MihomoControlling: AnyObject, Sendable {
     var status: CoreLifecycleStatus { get }
     var isRunning: Bool { get }
     var detectedBinaryPath: String? { get }
     func hasRunningManagedCoreProcess() -> Bool
-    func validateConfigAsync(configPath: String) async throws
-    @discardableResult
-    func startAsync(configPath: String, controller: String) async throws -> CoreLifecycleStatus
-    func stop()
-    func stopAsync() async
-    @discardableResult
-    func restartAsync(configPath: String, controller: String) async throws -> CoreLifecycleStatus
-
     func validateConfig(configPath: String) async throws
     @discardableResult
     func start(configPath: String, controller: String) async throws -> CoreLifecycleStatus
+    func stop() async
     func stopImmediately()
     @discardableResult
     func restart(configPath: String, controller: String) async throws -> CoreLifecycleStatus
@@ -32,28 +32,6 @@ protocol MihomoControlling: AnyObject, Sendable {
 extension MihomoControlling {
     func hasRunningManagedCoreProcess() -> Bool {
         self.isRunning
-    }
-
-    func validateConfig(configPath: String) async throws {
-        try await self.validateConfigAsync(configPath: configPath)
-    }
-
-    @discardableResult
-    func start(configPath: String, controller: String) async throws -> CoreLifecycleStatus {
-        try await self.startAsync(configPath: configPath, controller: controller)
-    }
-
-    func stopImmediately() {
-        self.stop()
-    }
-
-    func stop() async {
-        await self.stopAsync()
-    }
-
-    @discardableResult
-    func restart(configPath: String, controller: String) async throws -> CoreLifecycleStatus {
-        try await self.restartAsync(configPath: configPath, controller: controller)
     }
 }
 
@@ -232,10 +210,10 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
     }
 
     deinit {
-        stop()
+        self.stopBlocking()
     }
 
-    func validateConfig(configPath: String) throws {
+    private func validateConfigBlocking(configPath: String) throws {
         let binary = try resolveMihomoBinary()
 
         let workingDirectoryURL = WorkingDirectoryManager.workingDirectoryURL(forConfigPath: configPath)
@@ -297,14 +275,14 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
         }
     }
 
-    func validateConfigAsync(configPath: String) async throws {
+    func validateConfig(configPath: String) async throws {
         try await self.runBlockingOperation(on: self.validationQueue) {
-            try self.validateConfig(configPath: configPath)
+            try self.validateConfigBlocking(configPath: configPath)
         }
     }
 
     @discardableResult
-    func start(configPath: String, controller: String) throws -> CoreLifecycleStatus {
+    private func startBlocking(configPath: String, controller: String) throws -> CoreLifecycleStatus {
         if let runningPid = lock.withLock({ process?.isRunning == true ? process?.processIdentifier : nil }) {
             return .running(pid: runningPid)
         }
@@ -366,13 +344,17 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
     }
 
     @discardableResult
-    func startAsync(configPath: String, controller: String) async throws -> CoreLifecycleStatus {
+    func start(configPath: String, controller: String) async throws -> CoreLifecycleStatus {
         try await self.runBlockingOperation(on: self.lifecycleQueue) {
-            try self.start(configPath: configPath, controller: controller)
+            try self.startBlocking(configPath: configPath, controller: controller)
         }
     }
 
-    func stop() {
+    func stopImmediately() {
+        self.stopBlocking()
+    }
+
+    private func stopBlocking() {
         let managedBinaryPath = self.workingDirectoryManager.managedMihomoBinaryURL.path
         let running: Process? = self.lock.withLock {
             self.intentionalStop = true
@@ -500,22 +482,17 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
         return matches
     }
 
-    func stopAsync() async {
+    func stop() async {
         await self.runBlockingOperation(on: self.lifecycleQueue) {
-            self.stop()
+            self.stopBlocking()
         }
     }
 
     @discardableResult
-    func restart(configPath: String, controller: String) throws -> CoreLifecycleStatus {
-        self.stop()
-        return try self.start(configPath: configPath, controller: controller)
-    }
-
-    @discardableResult
-    func restartAsync(configPath: String, controller: String) async throws -> CoreLifecycleStatus {
+    func restart(configPath: String, controller: String) async throws -> CoreLifecycleStatus {
         try await self.runBlockingOperation(on: self.lifecycleQueue) {
-            try self.restart(configPath: configPath, controller: controller)
+            self.stopBlocking()
+            return try self.startBlocking(configPath: configPath, controller: controller)
         }
     }
 
