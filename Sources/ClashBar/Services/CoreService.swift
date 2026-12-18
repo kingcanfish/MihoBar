@@ -477,6 +477,7 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
         guard filledBytes > 0 else { return [] }
 
         let count = Int(filledBytes) / MemoryLayout<pid_t>.stride
+        let targetName = (targetPath as NSString).lastPathComponent
         var matches: [Int32] = []
         var pathBuffer = [UInt8](repeating: 0, count: Int(MAXPATHLEN) * 4)
         for index in 0..<min(count, pids.count) {
@@ -485,6 +486,9 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
             let length = proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count))
             guard length > 0 else { continue }
             let rawPath = String(decoding: pathBuffer.prefix(Int(length)), as: UTF8.self)
+            // The kernel reports the executable's real file, so resolving symlinks can only change
+            // its directories; skip the per-component lstat chain for every unrelated process.
+            guard (rawPath as NSString).lastPathComponent == targetName else { continue }
             let resolved = URL(fileURLWithPath: rawPath)
                 .standardizedFileURL
                 .resolvingSymlinksInPath()
