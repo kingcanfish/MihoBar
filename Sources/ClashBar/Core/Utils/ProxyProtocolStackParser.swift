@@ -454,7 +454,10 @@ enum ProxyProtocolStackParser {
     }
 
     private static func fileSignature(atPath path: String, fileManager: FileManager) -> String? {
-        guard let attrs = try? fileManager.attributesOfItem(atPath: path) else { return nil }
+        // Follow symlinks: `attributesOfItem` describes the link itself, so edits to a symlinked
+        // config or provider file would otherwise never change its signature.
+        let resolvedPath = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        guard let attrs = try? fileManager.attributesOfItem(atPath: resolvedPath) else { return nil }
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
         let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
         return "\(size):\(Int64((mtime * 1000).rounded()))"
