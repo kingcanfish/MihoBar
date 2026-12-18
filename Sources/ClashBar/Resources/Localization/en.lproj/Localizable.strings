@@ -36,6 +36,10 @@
 "ui.action.hide_latency_history" = "Show Latest Latency Only";
 "ui.action.show_protocol_stack" = "Show Protocol Stack";
 "ui.action.hide_protocol_stack" = "Switch to Compact View";
+"ui.action.show_node_server" = "Show Node Address";
+"ui.action.hide_node_server" = "Hide Node Address";
+"ui.action.copy_node_server" = "Click to copy node address";
+"ui.feedback.copied" = "Copied";
 "ui.action.refresh" = "Refresh";
 "ui.action.expand" = "Expand";
 "ui.action.collapse" = "Collapse";
@@ -398,6 +402,7 @@
 "log.action.failed" = "%@: %@";
 "log.connection.copy_host" = "Copied connection host: %@";
 "log.connection.copy_id" = "Copied connection ID: %@";
+"log.proxy.copy_node_server" = "Copied node address: %@";
 "log.logs.copied_message" = "Copied log message";
 "log.logs.copied_entry" = "Copied full log entry";
 "log.remote.switched_to_local" = "Switched to local machine";

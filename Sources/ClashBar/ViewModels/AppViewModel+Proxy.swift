@@ -540,6 +540,10 @@ extension AppViewModel {
         self.copyAndLog(host, message: tr("log.connection.copy_host", host))
     }
 
+    func copyProxyNodeServer(_ server: String) {
+        self.copyAndLog(server, message: tr("log.proxy.copy_node_server", server))
+    }
+
     func copyConnectionID(_ id: String) {
         self.copyAndLog(id, message: tr("log.connection.copy_id", id))
     }

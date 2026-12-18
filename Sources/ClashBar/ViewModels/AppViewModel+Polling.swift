@@ -283,6 +283,7 @@ extension AppViewModel {
         proxyNodeTypes = [:]
         proxyNodeDialerProxies = [:]
         proxyNodeProtocolStacks = [:]
+        proxyNodeServers = [:]
         proxyProtocolStackFileSignatures = [:]
         proxyProtocolStackLoadTask?.cancel()
         proxyProtocolStackLoadTask = nil
@@ -486,6 +487,7 @@ extension AppViewModel {
             self.proxyProtocolStackLoadTask = nil
             self.proxyProtocolStackFileSignatures = [:]
             self.proxyNodeProtocolStacks = [:]
+            self.proxyNodeServers = [:]
             return
         }
 
@@ -526,6 +528,7 @@ extension AppViewModel {
             }
             self.proxyProtocolStackFileSignatures = result.fileSignatures
             self.proxyNodeProtocolStacks = result.stacks
+            self.proxyNodeServers = result.servers
         }
     }
 

@@ -4,6 +4,7 @@ import SwiftUI
 struct NodePopoverWidthKey: Equatable {
     let nodes: [String]
     let showsProtocolStack: Bool
+    let showsServerAddress: Bool
     let metadataRevision: Int
 }
 

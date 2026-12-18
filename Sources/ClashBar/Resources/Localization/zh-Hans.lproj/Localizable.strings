@@ -36,6 +36,10 @@
 "ui.action.hide_latency_history" = "只显示最新延迟";
 "ui.action.show_protocol_stack" = "显示详细协议栈";
 "ui.action.hide_protocol_stack" = "切换为单行简洁显示";
+"ui.action.show_node_server" = "显示节点地址";
+"ui.action.hide_node_server" = "隐藏节点地址";
+"ui.action.copy_node_server" = "点击复制节点地址";
+"ui.feedback.copied" = "已复制";
 "ui.action.refresh" = "刷新";
 "ui.action.expand" = "展开";
 "ui.action.collapse" = "折叠";
@@ -400,6 +404,7 @@
 "log.action.failed" = "%@: %@";
 "log.connection.copy_host" = "已复制连接 Host：%@";
 "log.connection.copy_id" = "已复制连接 ID：%@";
+"log.proxy.copy_node_server" = "已复制节点地址：%@";
 "log.logs.copied_message" = "已复制日志消息";
 "log.logs.copied_entry" = "已复制完整日志";
 "log.remote.switched_to_local" = "已切换到本地机器";

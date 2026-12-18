@@ -51,6 +51,12 @@ final class ProxyStore: ObservableObject {
         didSet { self.bumpNodeMetadataRevisionIfNeeded(old: oldValue, new: self.proxyNodeProtocolStacks) }
     }
 
+    /// Node name -> configured server address (domain or IP), read from the local config.
+    var proxyNodeServers: [String: String] = [:] {
+        willSet { self.publishChangeIfNeeded(current: self.proxyNodeServers, next: newValue) }
+        didSet { self.bumpNodeMetadataRevisionIfNeeded(old: oldValue, new: self.proxyNodeServers) }
+    }
+
     /// Memoized `protocolLayers(for:)` results; rows, list height and width all ask per node.
     private var protocolLayersCache: [String: [String]] = [:]
 

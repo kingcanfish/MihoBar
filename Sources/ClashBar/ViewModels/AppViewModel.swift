@@ -112,6 +112,11 @@ final class AppViewModel: ObservableObject {
         set { self.proxyStore.proxyNodeProtocolStacks = newValue }
     }
 
+    var proxyNodeServers: [String: String] {
+        get { self.proxyStore.proxyNodeServers }
+        set { self.proxyStore.proxyNodeServers = newValue }
+    }
+
     var providerProxyCount: Int {
         get { self.proxyStore.providerProxyCount }
         set { self.proxyStore.providerProxyCount = newValue }

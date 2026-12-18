@@ -346,7 +346,9 @@ extension ProxyTabView {
                 noMatchText: tr("ui.empty.proxy_nodes.no_match"),
                 nodeType: { proxyStore.proxyNodeTypes[$0].trimmedNonEmpty },
                 nodeProtocolLayers: { proxyStore.protocolLayers(for: $0) },
+                nodeServer: { proxyStore.proxyNodeServers[$0] },
                 showsProtocolStack: showNodeProtocolStack,
+                showsServerAddress: showNodeServerAddress,
                 dismiss: dismiss,
                 leading: {
                     if let iconURL {
@@ -354,26 +356,7 @@ extension ProxyTabView {
                     }
                 },
                 trailing: {
-                    HStack(spacing: T.space2) {
-                        self.compactTopIcon(
-                            "square.stack.3d.up",
-                            label: tr(showNodeProtocolStack
-                                ? "ui.action.hide_protocol_stack"
-                                : "ui.action.show_protocol_stack"),
-                            isOn: showNodeProtocolStack,
-                            size: 22)
-                        {
-                            showNodeProtocolStack.toggle()
-                        }
-
-                        self.providerActionButton(
-                            .healthcheck,
-                            isLoading: proxyStore.groupLatencyLoading.contains(group.name))
-                        {
-                            await appViewModel.refreshGroupLatency(group)
-                        }
-                        .help(tr("ui.action.test_latency"))
-                    }
+                    self.nodePopoverHeaderControls(group)
                 },
                 row: { node in
                     let nodeSamples = appViewModel.delaySamples(group: group.name, node: node)
@@ -383,6 +366,10 @@ extension ProxyTabView {
                         typeText: proxyStore.proxyNodeTypes[node].trimmedNonEmpty,
                         protocolLayers: proxyStore.protocolLayers(for: node),
                         showProtocolStack: showNodeProtocolStack,
+                        serverAddress: showNodeServerAddress ? proxyStore.proxyNodeServers[node] : nil,
+                        copyAddressHint: tr("ui.action.copy_node_server"),
+                        copiedText: tr("ui.feedback.copied"),
+                        onCopyAddress: { appViewModel.copyProxyNodeServer($0) },
                         delayText: appViewModel.delayText(group: group.name, node: node),
                         delaySamples: nodeSamples,
                         delayColor: latencyColor(nodeDelay),
@@ -401,12 +388,47 @@ extension ProxyTabView {
         }
     }
 
+    func nodePopoverHeaderControls(_ group: ProxyGroup) -> some View {
+        HStack(spacing: T.space2) {
+            self.compactTopIcon(
+                "square.stack.3d.up",
+                label: tr(showNodeProtocolStack
+                    ? "ui.action.hide_protocol_stack"
+                    : "ui.action.show_protocol_stack"),
+                isOn: showNodeProtocolStack,
+                size: 22)
+            {
+                showNodeProtocolStack.toggle()
+            }
+
+            self.compactTopIcon(
+                "server.rack",
+                label: tr(showNodeServerAddress
+                    ? "ui.action.hide_node_server"
+                    : "ui.action.show_node_server"),
+                isOn: showNodeServerAddress,
+                size: 22)
+            {
+                showNodeServerAddress.toggle()
+            }
+
+            self.providerActionButton(
+                .healthcheck,
+                isLoading: proxyStore.groupLatencyLoading.contains(group.name))
+            {
+                await appViewModel.refreshGroupLatency(group)
+            }
+            .help(tr("ui.action.test_latency"))
+        }
+    }
+
     /// Width of the node popover, sized up front from the longest node name so the popover opens
     /// at its final width (a width that settles after opening made it jump sideways).
     func nodePopoverContentWidth(_ group: ProxyGroup) -> CGFloat {
         let key = NodePopoverWidthKey(
             nodes: group.all,
             showsProtocolStack: self.showNodeProtocolStack,
+            showsServerAddress: self.showNodeServerAddress,
             metadataRevision: proxyStore.nodeMetadataRevision)
         return rootViewModel.nodePopoverWidth(group: group.name, key: key) {
             self.measureNodePopoverContentWidth(group)
@@ -424,12 +446,16 @@ extension ProxyTabView {
         var widest: CGFloat = 0
         for node in group.all {
             var rowWidth = textWidth(node, nameFont)
-            if self.showNodeProtocolStack {
-                let layers = proxyStore.protocolLayers(for: node)
-                if !layers.isEmpty {
-                    let stackWidth = textWidth(layers.joined(separator: " · "), stackFont)
-                    rowWidth = max(rowWidth, stackWidth)
+            let layers = proxyStore.protocolLayers(for: node)
+            let server = self.showNodeServerAddress ? proxyStore.proxyNodeServers[node] : nil
+            if (self.showNodeProtocolStack && !layers.isEmpty) || server != nil {
+                var detail = self.showNodeProtocolStack
+                    ? layers
+                    : [proxyStore.proxyNodeTypes[node].trimmedNonEmpty].compactMap(\.self)
+                if let server {
+                    detail.append(server)
                 }
+                rowWidth = max(rowWidth, textWidth(detail.joined(separator: " · "), stackFont))
             } else if let type = proxyStore.proxyNodeTypes[node].trimmedNonEmpty {
                 // Badge: text + horizontal padding + spacing before it.
                 rowWidth += textWidth(type, typeFont) + T.space4 * 2 + T.space1
@@ -557,7 +583,9 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
     let noMatchText: String
     let nodeType: (String) -> String?
     let nodeProtocolLayers: (String) -> [String]
+    let nodeServer: (String) -> String?
     let showsProtocolStack: Bool
+    let showsServerAddress: Bool
     let dismiss: () -> Void
     let leading: () -> Leading
     let trailing: () -> Trailing
@@ -588,7 +616,9 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         noMatchText: String,
         nodeType: @escaping (String) -> String?,
         nodeProtocolLayers: @escaping (String) -> [String],
+        nodeServer: @escaping (String) -> String?,
         showsProtocolStack: Bool,
+        showsServerAddress: Bool,
         dismiss: @escaping () -> Void,
         @ViewBuilder leading: @escaping () -> Leading,
         @ViewBuilder trailing: @escaping () -> Trailing,
@@ -603,7 +633,9 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         self.noMatchText = noMatchText
         self.nodeType = nodeType
         self.nodeProtocolLayers = nodeProtocolLayers
+        self.nodeServer = nodeServer
         self.showsProtocolStack = showsProtocolStack
+        self.showsServerAddress = showsServerAddress
         self.dismiss = dismiss
         self.leading = leading
         self.trailing = trailing
@@ -625,10 +657,12 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
         return self.frozenNodes.filter { node in
             let typeText = self.nodeType(node)
             let layers = self.nodeProtocolLayers(node)
+            let server = self.showsServerAddress ? self.nodeServer(node) : nil
             return tokens.allSatisfy { token in
                 node.localizedCaseInsensitiveContains(token)
                     || (typeText?.localizedCaseInsensitiveContains(token) == true)
                     || layers.contains(where: { $0.localizedCaseInsensitiveContains(token) })
+                    || (server?.localizedCaseInsensitiveContains(token) == true)
             }
         }
     }
@@ -820,12 +854,13 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
     }
 
     private func listHeight(for nodes: [String]) -> CGFloat {
-        guard self.showsProtocolStack else {
-            return CGFloat(nodes.count) * ProxyGroupPopoverNodeItem.outerHeight(showsProtocolStackRow: false)
+        guard self.showsProtocolStack || self.showsServerAddress else {
+            return CGFloat(nodes.count) * ProxyGroupPopoverNodeItem.outerHeight(showsDetailRow: false)
         }
         return nodes.reduce(0) { total, node in
-            total + ProxyGroupPopoverNodeItem.outerHeight(
-                showsProtocolStackRow: !self.nodeProtocolLayers(node).isEmpty)
+            let showsDetailRow = (self.showsProtocolStack && !self.nodeProtocolLayers(node).isEmpty)
+                || (self.showsServerAddress && self.nodeServer(node) != nil)
+            return total + ProxyGroupPopoverNodeItem.outerHeight(showsDetailRow: showsDetailRow)
         }
     }
 }
@@ -838,6 +873,9 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
             && lhs.typeText == rhs.typeText
             && lhs.protocolLayers == rhs.protocolLayers
             && lhs.showProtocolStack == rhs.showProtocolStack
+            && lhs.serverAddress == rhs.serverAddress
+            && lhs.copyAddressHint == rhs.copyAddressHint
+            && lhs.copiedText == rhs.copiedText
             && lhs.delayText == rhs.delayText
             && lhs.delaySamples == rhs.delaySamples
             && lhs.delayColor == rhs.delayColor
@@ -850,6 +888,11 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
     let typeText: String?
     let protocolLayers: [String]
     let showProtocolStack: Bool
+    /// Configured server address shown after the protocol; nil when hidden or unknown.
+    let serverAddress: String?
+    let copyAddressHint: String
+    let copiedText: String
+    let onCopyAddress: (String) -> Void
     let delayText: String
     let delaySamples: [Int]
     let delayColor: Color
@@ -860,25 +903,36 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
     let action: () -> Void
 
     @State private var isHovered = false
+    @State private var isAddressHovered = false
+    @State private var showsCopiedFeedback = false
+    @State private var copiedFeedbackTask: Task<Void, Never>?
     @AppStorage("clashbar.proxy.group.show_latency_history") private var showLatencyHistory: Bool = false
 
     private var delayValue: Int? {
         self.delaySamples.last
     }
 
-    private var showsProtocolStackRow: Bool {
-        self.showProtocolStack && !self.protocolLayers.isEmpty
+    /// Second line: the protocol stack (or just the type when the stack is hidden), then the address.
+    private var showsDetailRow: Bool {
+        (self.showProtocolStack && !self.protocolLayers.isEmpty) || self.serverAddress != nil
+    }
+
+    private var detailLayers: [String] {
+        if self.showProtocolStack {
+            return self.protocolLayers
+        }
+        return [self.typeText].compactMap(\.self)
     }
 
     private var rowHeight: CGFloat {
-        self.showsProtocolStackRow ? T.rowHeight : T.compactRowHeight
+        self.showsDetailRow ? T.rowHeight : T.compactRowHeight
     }
 
     private static let verticalPadding: CGFloat = T.space1
 
     /// Full height one row occupies in the list (content plus vertical padding).
-    static func outerHeight(showsProtocolStackRow: Bool) -> CGFloat {
-        (showsProtocolStackRow ? T.rowHeight : T.compactRowHeight) + self.verticalPadding * 2
+    static func outerHeight(showsDetailRow: Bool) -> CGFloat {
+        (showsDetailRow ? T.rowHeight : T.compactRowHeight) + self.verticalPadding * 2
     }
 
     var body: some View {
@@ -891,7 +945,7 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
                             .selected ? self.nativeAccent : self.nativeTertiaryLabel)
                         .frame(width: 11, alignment: .center)
 
-                    if self.showsProtocolStackRow {
+                    if self.showsDetailRow {
                         VStack(alignment: .leading, spacing: 1) {
                             MarqueeText(
                                 text: self.title,
@@ -899,7 +953,7 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
                                 color: self.selected ? self.nativePrimaryLabel : self.nativeSecondaryLabel,
                                 isActive: self.isHovered)
 
-                            self.protocolStackLine
+                            self.detailLine
                         }
                     } else {
                         // Fixed popover width: long names truncate and scroll on hover instead of
@@ -941,14 +995,69 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
             RoundedRectangle(cornerRadius: T.cornerRadius, style: .continuous)
                 .fill(self.rowBackground))
         .onHover { self.isHovered = $0 }
+        .onDisappear { self.copiedFeedbackTask?.cancel() }
     }
 
-    private var protocolStackLine: some View {
+    private var detailSeparatorColor: Color {
+        self.nativeTertiaryLabel.opacity(0.8)
+    }
+
+    private var detailLine: some View {
+        let layers = self.detailLayers
+        return HStack(spacing: 0) {
+            if !layers.isEmpty {
+                self.protocolStackText(layers)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .layoutPriority(1)
+            }
+
+            if let address = self.serverAddress {
+                if !layers.isEmpty {
+                    Text(" · ")
+                        .font(.app(size: 10, weight: .medium))
+                        .foregroundColor(self.detailSeparatorColor)
+                        .fixedSize()
+                }
+                self.serverAddressButton(address)
+            }
+        }
+    }
+
+    /// Long addresses truncate in the middle; clicking copies the full address.
+    private func serverAddressButton(_ address: String) -> some View {
+        let baseColor = self.selected ? self.nativeSecondaryLabel : self.nativeSecondaryLabel.opacity(0.76)
+        return Button {
+            self.onCopyAddress(address)
+            self.copiedFeedbackTask?.cancel()
+            self.showsCopiedFeedback = true
+            self.copiedFeedbackTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard !Task.isCancelled else { return }
+                self.showsCopiedFeedback = false
+            }
+        } label: {
+            Text(self.showsCopiedFeedback ? self.copiedText : address)
+                .font(.app(size: 10, weight: .medium))
+                .foregroundColor(self.showsCopiedFeedback || self.isAddressHovered
+                    ? self.nativeAccent
+                    : baseColor)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { self.isAddressHovered = $0 }
+        .help("\(self.copyAddressHint): \(address)")
+        .accessibilityLabel("\(self.copyAddressHint): \(address)")
+    }
+
+    private func protocolStackText(_ layers: [String]) -> Text {
         let primaryColor = self.selected ? self.nativePrimaryLabel.opacity(0.78) : self.nativeSecondaryLabel
         let detailColor = self.selected ? self.nativeSecondaryLabel : self.nativeSecondaryLabel.opacity(0.76)
-        let separatorColor = self.nativeTertiaryLabel.opacity(0.8)
+        let separatorColor = self.detailSeparatorColor
 
-        return self.protocolLayers.enumerated().reduce(Text("")) { partial, item in
+        return layers.enumerated().reduce(Text("")) { partial, item in
             let (index, layer) = item
             let layerText = Text(layer)
                 .font(.app(size: 10, weight: index == 0 ? .semibold : .medium))
@@ -961,8 +1070,6 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
                 .foregroundColor(separatorColor)
             return partial + separator + layerText
         }
-        .lineLimit(1)
-        .truncationMode(.tail)
     }
 
     /// The latency stays visible; the test action sits in its own trailing slot (shown on hover)

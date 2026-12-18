@@ -3,6 +3,8 @@ import Foundation
 
 struct ProxyProtocolStackLoadResult: Sendable {
     let stacks: [String: [String]]
+    /// Node name -> `server` exactly as configured (domain or IP).
+    let servers: [String: String]
     let fileSignatures: [String: String]
 }
 
@@ -13,6 +15,17 @@ enum ProxyProtocolStackParser {
         let additionalPrefix: String
         let additionalSuffix: String
         let overrideDialerProxy: String?
+    }
+
+    private struct Collected {
+        var stacks: [String: [String]] = [:]
+        var servers: [String: String] = [:]
+    }
+
+    private struct ParsedShareURI {
+        let name: String
+        let layers: [String]
+        let server: String?
     }
 
     private struct RawProxyEntry {
@@ -34,7 +47,7 @@ enum ProxyProtocolStackParser {
         workingDirectoryURL: URL,
         fileManager: FileManager = .default) -> ProxyProtocolStackLoadResult
     {
-        var stacks: [String: [String]] = [:]
+        var collected = Collected()
         var trackedPaths: Set<String> = []
         var parsedProviderPaths: Set<String> = []
 
@@ -44,11 +57,12 @@ enum ProxyProtocolStackParser {
         guard let configText = Self.readUTF8Text(at: configURL) else {
             return ProxyProtocolStackLoadResult(
                 stacks: [:],
+                servers: [:],
                 fileSignatures: self.currentFileSignatures(for: Array(trackedPaths), fileManager: fileManager))
         }
 
         for entry in self.parseYAMLProxiesSection(from: configText, allowTopLevelSequence: false) {
-            self.recordEntry(entry, into: &stacks)
+            self.recordEntry(entry, into: &collected)
         }
 
         let configDirectoryURL = configURL.standardizedFileURL.deletingLastPathComponent()
@@ -73,7 +87,7 @@ enum ProxyProtocolStackParser {
                 prefix: provider.additionalPrefix,
                 suffix: provider.additionalSuffix,
                 overrideDialerProxy: provider.overrideDialerProxy,
-                into: &stacks)
+                into: &collected)
         }
 
         // Fallback scan for cached provider files under standard Mihomo directories
@@ -91,12 +105,13 @@ enum ProxyProtocolStackParser {
                 let filePath = fileURL.standardizedFileURL.path
                 trackedPaths.insert(filePath)
                 guard !parsedProviderPaths.contains(filePath) else { continue }
-                self.parseProviderFile(at: fileURL, into: &stacks)
+                self.parseProviderFile(at: fileURL, into: &collected)
             }
         }
 
         return ProxyProtocolStackLoadResult(
-            stacks: stacks,
+            stacks: collected.stacks,
+            servers: collected.servers,
             fileSignatures: self.currentFileSignatures(for: Array(trackedPaths), fileManager: fileManager))
     }
 
@@ -139,7 +154,7 @@ enum ProxyProtocolStackParser {
         prefix: String = "",
         suffix: String = "",
         overrideDialerProxy: String? = nil,
-        into stacks: inout [String: [String]])
+        into collected: inout Collected)
     {
         guard let providerText = readUTF8Text(at: url) else { return }
         let yamlEntries = self.parseYAMLProxiesSection(from: providerText, allowTopLevelSequence: true)
@@ -150,22 +165,21 @@ enum ProxyProtocolStackParser {
                     prefix: prefix,
                     suffix: suffix,
                     overrideDialerProxy: overrideDialerProxy,
-                    into: &stacks)
+                    into: &collected)
             }
             return
         }
 
-        for (name, layers) in self.parseShareURIList(from: providerText) {
-            var effectiveLayers = layers
+        for parsed in self.parseShareURIList(from: providerText) {
+            var effectiveLayers = parsed.layers
             if let overrideDialer = overrideDialerProxy?.trimmedNonEmpty {
                 self.appendUniqueLayer("via \(overrideDialer)", to: &effectiveLayers)
             }
             self.store(
                 layers: effectiveLayers,
-                rawName: name,
-                prefix: prefix,
-                suffix: suffix,
-                into: &stacks)
+                server: parsed.server,
+                names: self.nodeNames(rawName: parsed.name, prefix: prefix, suffix: suffix),
+                into: &collected)
         }
     }
 
@@ -174,30 +188,37 @@ enum ProxyProtocolStackParser {
         prefix: String = "",
         suffix: String = "",
         overrideDialerProxy: String? = nil,
-        into stacks: inout [String: [String]])
+        into collected: inout Collected)
     {
         guard let rawName = entry.fields["name"]?.trimmedNonEmpty else { return }
         let layers = self.extractProtocolLayers(from: entry, overrideDialerProxy: overrideDialerProxy)
         guard !layers.isEmpty else { return }
-        self.store(layers: layers, rawName: rawName, prefix: prefix, suffix: suffix, into: &stacks)
+        self.store(
+            layers: layers,
+            server: entry.fields["server"],
+            names: self.nodeNames(rawName: rawName, prefix: prefix, suffix: suffix),
+            into: &collected)
+    }
+
+    /// A provider's prefix/suffix decorate node names; the raw name is kept as a fallback key.
+    private static func nodeNames(rawName: String, prefix: String, suffix: String) -> [String] {
+        guard !prefix.isEmpty || !suffix.isEmpty else { return [rawName] }
+        return ["\(prefix)\(rawName)\(suffix)", rawName]
     }
 
     private static func store(
         layers: [String],
-        rawName: String,
-        prefix: String,
-        suffix: String,
-        into stacks: inout [String: [String]])
+        server: String?,
+        names: [String],
+        into collected: inout Collected)
     {
         guard !layers.isEmpty else { return }
-        if !prefix.isEmpty || !suffix.isEmpty {
-            let decorated = "\(prefix)\(rawName)\(suffix)"
-            if stacks[decorated] == nil {
-                stacks[decorated] = layers
+        let server = server?.trimmedNonEmpty
+        for name in names where collected.stacks[name] == nil {
+            collected.stacks[name] = layers
+            if let server {
+                collected.servers[name] = server
             }
-        }
-        if stacks[rawName] == nil {
-            stacks[rawName] = layers
         }
     }
 
@@ -760,6 +781,7 @@ enum ProxyProtocolStackParser {
         "plugin",
         "obfs",
         "dialer-proxy",
+        "server",
     ]
 
     private static let interestingNestedKeys: Set<String> = [
@@ -1087,7 +1109,7 @@ enum ProxyProtocolStackParser {
 
     // MARK: - Share URI List Fallback (Plain or Base64)
 
-    private static func parseShareURIList(from text: String) -> [(String, [String])] {
+    private static func parseShareURIList(from text: String) -> [ParsedShareURI] {
         let decodedText: String
         let trimmed = text.trimmed
         if trimmed.contains("://") {
@@ -1098,7 +1120,7 @@ enum ProxyProtocolStackParser {
             return []
         }
 
-        var results: [(String, [String])] = []
+        var results: [ParsedShareURI] = []
         for rawLine in decodedText.split(whereSeparator: \.isNewline) {
             let line = String(rawLine).trimmed
             guard !line.isEmpty else { continue }
@@ -1109,7 +1131,7 @@ enum ProxyProtocolStackParser {
         return results
     }
 
-    private static func parseSingleShareURI(_ line: String) -> (String, [String])? {
+    private static func parseSingleShareURI(_ line: String) -> ParsedShareURI? {
         let lower = line.lowercased()
         if lower.hasPrefix("vmess://") {
             let payload = String(line.dropFirst("vmess://".count))
@@ -1130,7 +1152,8 @@ enum ProxyProtocolStackParser {
             if let tls = (obj["tls"] as? String)?.trimmed.lowercased(), !tls.isEmpty, tls != "none" {
                 self.appendUniqueLayer(tls == "reality" ? "Reality" : "TLS", to: &layers)
             }
-            return (name, layers)
+            let server = (obj["add"] as? String)?.trimmedNonEmpty
+            return ParsedShareURI(name: name, layers: layers, server: server)
         }
 
         guard let components = URLComponents(string: line),
@@ -1139,6 +1162,10 @@ enum ProxyProtocolStackParser {
         else { return nil }
 
         let name = rawFragment.removingPercentEncoding ?? rawFragment
+        let server = components.host?.trimmedNonEmpty
+        func parsed(_ layers: [String]) -> ParsedShareURI {
+            ParsedShareURI(name: name, layers: layers, server: server)
+        }
         let query = Dictionary(
             (components.queryItems ?? []).compactMap { item -> (String, String)? in
                 guard let value = item.value?.trimmedNonEmpty else { return nil }
@@ -1163,20 +1190,20 @@ enum ProxyProtocolStackParser {
             if let flow = query["flow"]?.lowercased(), flow.contains("vision") {
                 self.appendUniqueLayer("Vision", to: &layers)
             }
-            return (name, layers)
+            return parsed(layers)
 
         case "hysteria2", "hy2":
             var layers = ["Hysteria2", "QUIC"]
             if let obfs = query["obfs"], obfs.lowercased() != "none" {
                 self.appendUniqueLayer(obfs.lowercased() == "salamander" ? "Salamander" : obfs, to: &layers)
             }
-            return (name, layers)
+            return parsed(layers)
 
         case "tuic":
-            return (name, ["TUIC", "QUIC"])
+            return parsed(["TUIC", "QUIC"])
 
         case "anytls":
-            return (name, ["AnyTLS", "TLS"])
+            return parsed(["AnyTLS", "TLS"])
 
         case "ss":
             var layers = ["SS"]
@@ -1194,7 +1221,7 @@ enum ProxyProtocolStackParser {
                     self.appendUniqueLayer("ShadowTLS", to: &layers)
                 }
             }
-            return (name, layers)
+            return parsed(layers)
 
         default:
             return nil
