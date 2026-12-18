@@ -17,6 +17,8 @@ enum AppReleaseService {
         request.setValue("MihoBar/\(currentVersion)", forHTTPHeaderField: "User-Agent")
 
         let session = Self.makeSession()
+        // A fresh session per check (no cached responses); release it once the request finishes.
+        defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw AppReleaseServiceError.invalidResponse
