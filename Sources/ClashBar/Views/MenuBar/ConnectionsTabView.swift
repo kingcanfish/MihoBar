@@ -206,7 +206,7 @@ struct ConnectionsTabView: TranslatingView {
             ?? conn.metadata?.destinationIP.trimmedNonEmpty
             ?? self.tr("ui.common.na")
         let networkType = conn.metadata?.network.trimmedNonEmpty?.uppercased() ?? "--"
-        let timeText = self.connectionTimeOnly(conn.start)
+        let timeText = self.connectionTimeOnly(conn.startTimestamp)
         // The traffic columns follow the sort: rates when ranking by speed, totals otherwise.
         let showsRates = self.viewModel.sortKey.isSpeed
         let speed = self.viewModel.speed(for: conn.id)
@@ -527,9 +527,10 @@ struct ConnectionsTabView: TranslatingView {
         return (raw, nil)
     }
 
-    func connectionTimeOnly(_ input: String?) -> String {
-        let full = ValueFormatter.dateTimeFromISO(input)
-        guard full != "--" else { return full }
+    /// Uses the timestamp parsed once at decode instead of re-parsing ISO 8601 per row render.
+    func connectionTimeOnly(_ startTimestamp: TimeInterval?) -> String {
+        guard let startTimestamp else { return "--" }
+        let full = ValueFormatter.dateTime(Date(timeIntervalSince1970: startTimestamp))
         return full.split(separator: " ").last.map(String.init) ?? full
     }
 
