@@ -82,11 +82,17 @@ extension AppViewModel {
             self.releasePanelCachedData()
         }
         trimInMemoryLogsForCurrentVisibility()
+        let periodicTasksIdle = mediumFrequencyTask == nil && lowFrequencyTask == nil
         self.updateDataAcquisitionPolicy()
 
         guard presented else { return }
         self.flushPendingTrafficSnapshotIfNeeded(immediately: true)
-        self.scheduleRefreshForActivatedTab(activeMenuTab)
+        // Freshly started periodic tasks run their first refresh right away; the tab refresh
+        // then only adds what they do not cover, instead of fetching everything twice.
+        let periodicTasksJustStarted = periodicTasksIdle
+            && mediumFrequencyTask != nil
+            && lowFrequencyTask != nil
+        self.scheduleRefreshForActivatedTab(activeMenuTab, coveredByPeriodicTasks: periodicTasksJustStarted)
         Task { [weak self] in
             await self?.refreshLatestAppRelease()
         }
@@ -101,12 +107,15 @@ extension AppViewModel {
         self.scheduleRefreshForActivatedTab(tab)
     }
 
-    private func scheduleRefreshForActivatedTab(_ tab: RootTab) {
+    private func scheduleRefreshForActivatedTab(_ tab: RootTab, coveredByPeriodicTasks: Bool = false) {
         activatedTabRefreshGeneration += 1
         let generation = activatedTabRefreshGeneration
         Task { [weak self] in
             guard let self else { return }
-            await self.refreshForActivatedTab(tab, generation: generation)
+            await self.refreshForActivatedTab(
+                tab,
+                generation: generation,
+                coveredByPeriodicTasks: coveredByPeriodicTasks)
         }
     }
 
@@ -166,8 +175,18 @@ extension AppViewModel {
         self.applyStreamPolicy(policy)
     }
 
-    func refreshForActivatedTab(_ tab: RootTab, generation: Int? = nil) async {
+    /// `coveredByPeriodicTasks`: the medium and low periodic tasks were just started and are
+    /// already running their first pass (`refreshMediumFrequency` + `refreshLowFrequency`), which
+    /// includes everything below except the connections stream.
+    func refreshForActivatedTab(
+        _ tab: RootTab,
+        generation: Int? = nil,
+        coveredByPeriodicTasks: Bool = false) async
+    {
         guard self.isRemoteTarget || self.processManager.isRunning else { return }
+        if coveredByPeriodicTasks, tab != .connections {
+            return
+        }
 
         func shouldContinueRefresh() -> Bool {
             guard let generation else { return true }
