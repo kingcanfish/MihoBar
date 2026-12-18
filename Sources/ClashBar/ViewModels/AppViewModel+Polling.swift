@@ -638,7 +638,8 @@ extension AppViewModel {
                 systemProxyActiveDisplay = nil
             }
             await self.refreshSystemProxyExceptionsFromSystemIfPossible()
-            await self.refreshSystemProxyHelperRuntimeSnapshot()
+            // The XPC reads above just succeeded, so the helper is known to be running.
+            await self.refreshSystemProxyHelperStatus(helperKnownRunning: true)
             self.systemProxyHelperFailureReason = nil
             self.systemProxyHelperFailureMessage = nil
         } catch {

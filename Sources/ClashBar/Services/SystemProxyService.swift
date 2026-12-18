@@ -233,8 +233,10 @@ struct SystemProxyService {
         return state.didSucceed()
     }
 
-    func readHelperHealthSnapshot() async -> SystemProxyHelperHealthSnapshot {
-        var processRunning = (try? self.isHelperProcessRunning()) ?? false
+    /// `knownRunning`: the caller just completed XPC calls to the helper, which proves it is up,
+    /// so the `pgrep` launch is skipped.
+    func readHelperHealthSnapshot(knownRunning: Bool = false) async -> SystemProxyHelperHealthSnapshot {
+        var processRunning = knownRunning || ((try? self.isHelperProcessRunning()) ?? false)
         guard ProxyHelperInstaller.installedHelperIsCurrent() else {
             var error: Error = SystemProxyServiceError.helperNotRegistered
             do {
@@ -647,7 +649,7 @@ struct SystemProxyService {
             machServiceName: ProxyHelperConstants.machServiceName,
             options: .privileged)
         connection.remoteObjectInterface = NSXPCInterface(with: ProxyHelperProtocol.self)
-        if let team = self.signingTeamIdentifier(at: Bundle.main.bundleURL) {
+        if let team = Self.appTeamIdentifier {
             connection.setCodeSigningRequirement(
                 "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"")
         }
@@ -657,15 +659,19 @@ struct SystemProxyService {
 
     private func validateHelperSigningRequirements() throws {
         let helperURL = Bundle.main.bundleURL.appendingPathComponent(ProxyHelperConstants.helperBundleProgram)
-        let appTeam = self.signingTeamIdentifier(at: Bundle.main.bundleURL)
-        let helperTeam = self.signingTeamIdentifier(at: helperURL)
+        let appTeam = Self.appTeamIdentifier
+        let helperTeam = Self.signingTeamIdentifier(at: helperURL)
         guard appTeam == helperTeam else {
             throw SystemProxyServiceError.helperInstallFailed(
                 "App and helper Team ID mismatch (\(appTeam ?? "none") != \(helperTeam ?? "none")).")
         }
     }
 
-    private func signingTeamIdentifier(at url: URL) -> String? {
+    /// The running app's own signature does not change for the life of the process; reading it
+    /// costs a static-code parse, and every XPC connection needs it.
+    private static let appTeamIdentifier: String? = signingTeamIdentifier(at: Bundle.main.bundleURL)
+
+    private static func signingTeamIdentifier(at url: URL) -> String? {
         var staticCode: SecStaticCode?
         guard SecStaticCodeCreateWithPath(url as CFURL, SecCSFlags(), &staticCode) == errSecSuccess,
               let staticCode

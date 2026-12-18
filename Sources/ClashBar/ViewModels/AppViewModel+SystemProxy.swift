@@ -160,12 +160,12 @@ extension AppViewModel {
         try await self.systemProxyService.isConfigured(host: host, ports: ports)
     }
 
-    func refreshSystemProxyHelperStatus() async {
+    func refreshSystemProxyHelperStatus(helperKnownRunning: Bool = false) async {
         guard self.hasSystemProxyOpenIntent else {
             self.resetSystemProxyObservedState()
             return
         }
-        let snapshot = await self.systemProxyService.readHelperHealthSnapshot()
+        let snapshot = await self.systemProxyService.readHelperHealthSnapshot(knownRunning: helperKnownRunning)
         self.applyHelperHealthSnapshot(snapshot)
     }
 
