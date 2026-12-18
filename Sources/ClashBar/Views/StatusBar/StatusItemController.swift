@@ -27,9 +27,11 @@ private final class PassiveFloatingPanel: NSPanel {
     }
 }
 
+/// Only injects the shared objects; the views below observe what they read. Observing here
+/// would re-run this body on every `AppViewModel` publish for nothing.
 private struct StatusItemPopoverRootView: View {
-    @ObservedObject var appViewModel: AppViewModel
-    @ObservedObject var popoverLayoutModel: PopoverLayoutModel
+    let appViewModel: AppViewModel
+    let popoverLayoutModel: PopoverLayoutModel
 
     var body: some View {
         MenuBarRootView()
