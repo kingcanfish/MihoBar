@@ -297,9 +297,24 @@ struct LogsTabView: TranslatingView {
 
     func parseLogMessage(_ raw: String)
     -> (protocolTag: String?, protocolColor: Color, mainText: String, detailText: String?) {
+        // Protocol tags stay neutral: orange and green already mean warning and healthy elsewhere,
+        // and the tag text says which protocol it is.
+        let protocolColor = nativeSecondaryLabel
+        guard let parts = self.parsedLogMessageParts(raw) else {
+            return (nil, protocolColor, self.tr("ui.common.na"), nil)
+        }
+        return (parts.protocolTag, protocolColor, parts.mainText, parts.detailText)
+    }
+
+    /// Visible rows re-render on every log batch; the three regex passes run once per message.
+    private func parsedLogMessageParts(_ raw: String) -> ParsedLogMessage? {
+        if let cached = ParsedLogMessage.cache[raw] {
+            return cached
+        }
+
         var message = raw.trimmed
         if message.isEmpty {
-            return (nil, nativeSecondaryLabel, self.tr("ui.common.na"), nil)
+            return nil
         }
 
         if let extracted = firstRegexCapture(in: message, regex: CachedLogRegex.msgField), !extracted.isEmpty {
@@ -312,10 +327,7 @@ struct LogsTabView: TranslatingView {
             message = message.replacingOccurrences(of: trailingBracket, with: "").trimmed
         }
 
-        // Protocol tags stay neutral: orange and green already mean warning and healthy elsewhere,
-        // and the tag text says which protocol it is.
         var protocolTag: String?
-        let protocolColor = nativeSecondaryLabel
         if let tag = firstRegexCapture(in: message, regex: CachedLogRegex.protocolTag) {
             protocolTag = tag
             message = message.replacingOccurrences(of: tag, with: "").trimmed
@@ -324,7 +336,12 @@ struct LogsTabView: TranslatingView {
         if message.isEmpty {
             message = raw.trimmed
         }
-        return (protocolTag, protocolColor, message, detailText)
+        let parsed = ParsedLogMessage(protocolTag: protocolTag, mainText: message, detailText: detailText)
+        if ParsedLogMessage.cache.count >= ParsedLogMessage.cacheLimit {
+            ParsedLogMessage.cache.removeAll(keepingCapacity: true)
+        }
+        ParsedLogMessage.cache[raw] = parsed
+        return parsed
     }
 
     func firstRegexCapture(in text: String, regex: NSRegularExpression?) -> String? {
@@ -346,6 +363,15 @@ struct LogsTabView: TranslatingView {
         let message = log.message
         return "\(source) \(level) \(time) \(message)"
     }
+}
+
+private struct ParsedLogMessage {
+    static let cacheLimit = 1024
+    @MainActor static var cache: [String: ParsedLogMessage] = [:]
+
+    let protocolTag: String?
+    let mainText: String
+    let detailText: String?
 }
 
 private enum CachedLogRegex {
