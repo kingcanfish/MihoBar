@@ -82,18 +82,13 @@ extension AppViewModel {
 
     @discardableResult
     func applyExternalControllerFromSelectedConfigFile(configPath: String) -> String {
-        let launchController = self.resolvedControllerFromSelectedConfigFile(configPath: configPath)
+        // Read once; configs can be several MB and every value below comes from the same file.
+        let raw = try? String(contentsOfFile: configPath, encoding: .utf8)
+        let launchController = self.resolvedControllerFromSelectedConfigFile(configContent: raw)
         self.applyExternalControllerFromConfig(launchController)
-        self.syncControllerSecretFromConfigFileIfReadable(configPath: configPath)
-        self.syncExternalUIConfigurationFromConfigFileIfReadable(configPath: configPath)
+        self.syncControllerSecretFromConfigFileIfReadable(configContent: raw)
+        self.syncExternalUIConfigurationFromConfigFileIfReadable(configContent: raw)
         return launchController
-    }
-
-    private func parseExternalController(fromConfigAt configPath: String) -> String? {
-        guard let raw = try? String(contentsOfFile: configPath, encoding: .utf8) else {
-            return nil
-        }
-        return self.parseYAMLScalarValue(forKey: "external-controller", fromConfigContent: raw)
     }
 
     private func applyControllerSecretFromConfig(_ rawValue: String?) {
@@ -106,16 +101,16 @@ extension AppViewModel {
         ensureAPIClient()
     }
 
-    private func syncControllerSecretFromConfigFileIfReadable(configPath: String) {
-        guard let raw = try? String(contentsOfFile: configPath, encoding: .utf8) else {
+    private func syncControllerSecretFromConfigFileIfReadable(configContent raw: String?) {
+        guard let raw else {
             return
         }
         let parsedSecret = self.parseYAMLScalarValue(forKey: "secret", fromConfigContent: raw)
         self.applyControllerSecretFromConfig(parsedSecret)
     }
 
-    private func syncExternalUIConfigurationFromConfigFileIfReadable(configPath: String) {
-        guard let raw = try? String(contentsOfFile: configPath, encoding: .utf8) else {
+    private func syncExternalUIConfigurationFromConfigFileIfReadable(configContent raw: String?) {
+        guard let raw else {
             return
         }
 
@@ -168,6 +163,8 @@ extension AppViewModel {
     }
 
     private func extractYAMLScalarValue(key: String, fromYAMLLineContent line: String) -> String? {
+        // The pattern below is anchored at `key`; skip the regex for every other line.
+        guard line.hasPrefix(key) else { return nil }
         let escapedKey = NSRegularExpression.escapedPattern(for: key)
         let linePattern = #"^\#(escapedKey)\s*:\s*(.*)$"#
         guard let range = line.range(
@@ -267,8 +264,8 @@ extension AppViewModel {
         return result
     }
 
-    private func resolvedControllerFromSelectedConfigFile(configPath: String) -> String {
-        if let parsed = parseExternalController(fromConfigAt: configPath) {
+    private func resolvedControllerFromSelectedConfigFile(configContent raw: String?) -> String {
+        if let raw, let parsed = self.parseYAMLScalarValue(forKey: "external-controller", fromConfigContent: raw) {
             guard self.isValidExternalController(parsed) else {
                 self.appendExternalControllerWarningOnce(
                     key: "invalid:\(parsed)",
