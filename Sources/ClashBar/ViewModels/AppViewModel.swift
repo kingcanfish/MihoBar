@@ -415,6 +415,10 @@ final class AppViewModel: ObservableObject {
     var geoUpdateFeedbackClearTask: Task<Void, Never>?
     var configDirectoryMonitor: ConfigDirectoryMonitor?
     var trafficDecodeTask: Task<Void, Never>?
+    /// Off-main decode of connections snapshots: one at a time, latest payload wins.
+    var connectionsDecodeTask: Task<Void, Never>?
+    var pendingConnectionsPayload: Data?
+    var connectionsStreamGeneration = 0
     var mihomoLogFlushTask: Task<Void, Never>?
     var startupRefreshTask: Task<Void, Never>?
     var autoStartTask: Task<Void, Never>?

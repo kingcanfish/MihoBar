@@ -58,6 +58,7 @@ extension AppViewModel {
     {
         if kind == .connections {
             currentConnectionsStreamIntervalMilliseconds = nil
+            self.resetPendingConnectionsDecodeState()
         }
         if kind == .logs {
             currentLogsStreamLevel = nil
@@ -87,6 +88,7 @@ extension AppViewModel {
         streamCoordinator.cancel(key: kind.key, resetReconnectState: resetReconnectState)
         if kind == .connections {
             currentConnectionsStreamIntervalMilliseconds = nil
+            self.resetPendingConnectionsDecodeState()
         }
         if kind == .logs {
             currentLogsStreamLevel = nil
@@ -131,16 +133,50 @@ extension AppViewModel {
     }
 
     func startConnectionsStream(intervalMilliseconds: Int? = nil) {
-        self.startDecodableStream(
+        self.startStream(
             kind: .connections,
             makeWebSocket: {
                 try $0.makeWebSocketTask(for: .connections(interval: intervalMilliseconds))
             },
-            onDecoded: { [weak self] (snapshot: ConnectionsSnapshot) in
+            onPayload: { [weak self] payload in
                 guard let self else { return }
-                self.applyConnectionsSnapshot(snapshot)
+                self.pendingConnectionsPayload = payload
+                if self.connectionsDecodeTask == nil {
+                    self.decodePendingConnectionsPayload()
+                }
             })
         currentConnectionsStreamIntervalMilliseconds = intervalMilliseconds
+    }
+
+    /// Decodes the newest pending payload off the main actor, then applies it on main. Payloads
+    /// that arrive meanwhile collapse into the latest one (each snapshot is the full state).
+    private func decodePendingConnectionsPayload() {
+        guard let payload = self.pendingConnectionsPayload else {
+            self.connectionsDecodeTask = nil
+            return
+        }
+        self.pendingConnectionsPayload = nil
+        let generation = self.connectionsStreamGeneration
+        self.connectionsDecodeTask = Task { [weak self] in
+            let snapshot = await Self.decodeConnectionsSnapshot(payload)
+            guard let self, !Task.isCancelled, generation == self.connectionsStreamGeneration else { return }
+            if let snapshot {
+                self.applyConnectionsSnapshot(snapshot)
+            }
+            self.decodePendingConnectionsPayload()
+        }
+    }
+
+    @concurrent
+    private nonisolated static func decodeConnectionsSnapshot(_ payload: Data) async -> ConnectionsSnapshot? {
+        try? JSONDecoder().decode(ConnectionsSnapshot.self, from: payload)
+    }
+
+    private func resetPendingConnectionsDecodeState() {
+        self.connectionsStreamGeneration &+= 1
+        self.connectionsDecodeTask?.cancel()
+        self.connectionsDecodeTask = nil
+        self.pendingConnectionsPayload = nil
     }
 
     func startLogsStream() {

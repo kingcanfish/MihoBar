@@ -25,9 +25,11 @@ struct ConnectionsSnapshot: Decodable, Equatable {
 
         var totalCount = 0
         while !connectionsContainer.isAtEnd {
-            let connection = try connectionsContainer.decode(ConnectionSummary.self)
             if retained.count < Self.retainedConnectionLimit {
-                retained.append(connection)
+                try retained.append(connectionsContainer.decode(ConnectionSummary.self))
+            } else {
+                // Past the retained window a connection only counts; skip building it.
+                _ = try connectionsContainer.decode(SkippedElement.self)
             }
             totalCount += 1
         }
@@ -35,6 +37,11 @@ struct ConnectionsSnapshot: Decodable, Equatable {
         self.connections = retained
         self.totalCount = totalCount
     }
+}
+
+/// Consumes one array element without decoding any of its fields.
+private struct SkippedElement: Decodable {
+    init(from _: Decoder) throws {}
 }
 
 /// Every live connection's id, type and proxy chain, without the retention cap of
