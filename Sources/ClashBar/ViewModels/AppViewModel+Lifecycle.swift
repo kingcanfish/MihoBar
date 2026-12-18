@@ -324,7 +324,7 @@ extension AppViewModel {
 
     @discardableResult
     func validateConfigBeforeCoreLaunch(configPath: String) async -> Bool {
-        let workingDirectoryURL = GeoDataService.resolveWorkingDirectoryURL(configPath: configPath)
+        let workingDirectoryURL = WorkingDirectoryManager.workingDirectoryURL(forConfigPath: configPath)
         let preflightAssets = GeoDataService.requiredAssetsForPreflight(
             configPath: configPath,
             workingDirectoryURL: workingDirectoryURL)

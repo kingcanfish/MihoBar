@@ -1,6 +1,19 @@
 import Foundation
 
 struct WorkingDirectoryManager {
+    /// The core's working directory (`-d`) for a config: the config's folder, or its parent when
+    /// that folder is named `config`. The core and the Geo data preflight must agree on it.
+    static func workingDirectoryURL(forConfigPath configPath: String) -> URL {
+        let configDirectoryURL = URL(fileURLWithPath: configPath)
+            .standardizedFileURL
+            .deletingLastPathComponent()
+            .resolvingSymlinksInPath()
+        if configDirectoryURL.lastPathComponent == "config" {
+            return configDirectoryURL.deletingLastPathComponent()
+        }
+        return configDirectoryURL
+    }
+
     let homeDirectory: URL
 
     init(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser) {

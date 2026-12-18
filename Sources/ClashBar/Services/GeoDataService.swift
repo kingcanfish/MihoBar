@@ -56,17 +56,6 @@ enum GeoDataService {
         return URLSession(configuration: config)
     }()
 
-    static func resolveWorkingDirectoryURL(configPath: String) -> URL {
-        let configDirectoryURL = URL(fileURLWithPath: configPath)
-            .standardizedFileURL
-            .deletingLastPathComponent()
-            .resolvingSymlinksInPath()
-        if configDirectoryURL.lastPathComponent == "config" {
-            return configDirectoryURL.deletingLastPathComponent()
-        }
-        return configDirectoryURL
-    }
-
     static func requiredAssetsForPreflight(
         configPath: String,
         workingDirectoryURL: URL,

@@ -238,7 +238,7 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
     func validateConfig(configPath: String) throws {
         let binary = try resolveMihomoBinary()
 
-        let workingDirectoryURL = Self.resolveWorkingDirectoryURL(configPath: configPath)
+        let workingDirectoryURL = WorkingDirectoryManager.workingDirectoryURL(forConfigPath: configPath)
 
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: binary)
@@ -318,7 +318,7 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: binary)
 
-        let workingDirectoryURL = Self.resolveWorkingDirectoryURL(configPath: configPath)
+        let workingDirectoryURL = WorkingDirectoryManager.workingDirectoryURL(forConfigPath: configPath)
         proc.currentDirectoryURL = workingDirectoryURL
 
         let args = ["-d", workingDirectoryURL.path, "-f", configPath, "-ext-ctl", controller]
@@ -785,17 +785,6 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
                     ])
             }
         }
-    }
-
-    private static func resolveWorkingDirectoryURL(configPath: String) -> URL {
-        let configDirectoryURL = URL(fileURLWithPath: configPath)
-            .standardizedFileURL
-            .deletingLastPathComponent()
-            .resolvingSymlinksInPath()
-        if configDirectoryURL.lastPathComponent == "config" {
-            return configDirectoryURL.deletingLastPathComponent()
-        }
-        return configDirectoryURL
     }
 
     private func wireLogPipe(_ handle: FileHandle) {
