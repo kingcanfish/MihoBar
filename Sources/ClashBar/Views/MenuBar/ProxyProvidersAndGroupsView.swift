@@ -376,6 +376,7 @@ extension ProxyTabView {
                         isTesting: appViewModel.isProxyLatencyTesting(group: group.name, node: node),
                         selected: node == group.now,
                         testLatencyLabel: tr("ui.action.test_latency"),
+                        showLatencyHistory: showLatencyHistory,
                         onTestLatency: {
                             await appViewModel.refreshProxyLatency(group: group.name, node: node)
                         },
@@ -603,6 +604,9 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
     @State private var topChromeHeight: CGFloat = 0
     @State private var listContentHeight: CGFloat = 0
     @State private var locateRequest = 0
+    /// Rows skip hover highlighting while the list scrolls. Not observed: starting or stopping a
+    /// scroll re-renders nothing.
+    @State private var scrollActivity = ScrollActivity()
     @FocusState private var isSearchFocused: Bool
 
     init(
@@ -694,6 +698,8 @@ private struct ProxyGroupNodesPopoverContent<Leading: View, Trailing: View, Row:
                     self.nodesListContent
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .rigidScrollEdges()
+                        .tracksScrollActivity(self.scrollActivity)
+                        .environment(\.scrollActivity, self.scrollActivity)
                         .reportHeight { height in
                             self.listContentHeight = height
                             self.publishPreferredHeight()
@@ -882,6 +888,7 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
             && lhs.isTesting == rhs.isTesting
             && lhs.selected == rhs.selected
             && lhs.testLatencyLabel == rhs.testLatencyLabel
+            && lhs.showLatencyHistory == rhs.showLatencyHistory
     }
 
     let title: String
@@ -899,14 +906,16 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
     let isTesting: Bool
     let selected: Bool
     let testLatencyLabel: String
+    /// Passed in rather than read per row: each `@AppStorage` observes the defaults on its own.
+    let showLatencyHistory: Bool
     let onTestLatency: () async -> Void
     let action: () -> Void
 
+    @Environment(\.scrollActivity) private var scrollActivity
     @State private var isHovered = false
     @State private var isAddressHovered = false
     @State private var showsCopiedFeedback = false
     @State private var copiedFeedbackTask: Task<Void, Never>?
-    @AppStorage("clashbar.proxy.group.show_latency_history") private var showLatencyHistory: Bool = false
 
     private var delayValue: Int? {
         self.delaySamples.last
@@ -994,8 +1003,27 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
         .background(
             RoundedRectangle(cornerRadius: T.cornerRadius, style: .continuous)
                 .fill(self.rowBackground))
-        .onHover { self.isHovered = $0 }
+        .onContinuousHover { self.updateHover($0) }
         .onDisappear { self.copiedFeedbackTask?.cancel() }
+    }
+
+    /// Rows that slide under a still pointer during a scroll do not light up, so scrolling does not
+    /// re-render each row it passes. The first pointer move after the scroll stops highlights the
+    /// row underneath, which is why this tracks continuous hover rather than enter and exit only.
+    private func updateHover(_ phase: HoverPhase) {
+        switch phase {
+        case .active:
+            guard !self.isHovered, self.scrollActivity?.isScrolling != true else { return }
+            self.isHovered = true
+        case .ended:
+            if self.isHovered {
+                self.isHovered = false
+            }
+            // The address stops tracking hover with its row, so it never sees its own exit.
+            if self.isAddressHovered {
+                self.isAddressHovered = false
+            }
+        }
     }
 
     private var detailSeparatorColor: Color {
@@ -1039,7 +1067,7 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
         } label: {
             Text(self.showsCopiedFeedback ? self.copiedText : address)
                 .font(.app(size: 10, weight: .medium))
-                .foregroundColor(self.showsCopiedFeedback || self.isAddressHovered
+                .foregroundColor(self.showsCopiedFeedback || (self.isHovered && self.isAddressHovered)
                     ? self.nativeAccent
                     : baseColor)
                 .lineLimit(1)
@@ -1047,8 +1075,10 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { self.isAddressHovered = $0 }
-        .help("\(self.copyAddressHint): \(address)")
+        .modifier(AddressHoverTracking(
+            isEnabled: self.isHovered,
+            tooltip: "\(self.copyAddressHint): \(address)",
+            isHovered: self.$isAddressHovered))
         .accessibilityLabel("\(self.copyAddressHint): \(address)")
     }
 
@@ -1122,6 +1152,24 @@ private struct ProxyGroupPopoverNodeItem: View, Equatable {
                 .foregroundStyle(self.delayColor)
                 .lineLimit(1)
                 .minimumScaleFactor(T.minimumScale)
+        }
+    }
+}
+
+/// The address's own hover tracking and tooltip exist only while its row is hovered: a long list
+/// would otherwise keep one tracking area and one tooltip view per row, built as each scrolls in.
+private struct AddressHoverTracking: ViewModifier {
+    let isEnabled: Bool
+    let tooltip: String
+    @Binding var isHovered: Bool
+
+    func body(content: Content) -> some View {
+        if self.isEnabled {
+            content
+                .onHover { self.isHovered = $0 }
+                .help(self.tooltip)
+        } else {
+            content
         }
     }
 }
