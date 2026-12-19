@@ -1,3 +1,17 @@
+## v0.5.10
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.10-10B981?style=flat-square)
+
+> 节点列表滚动更流畅。
+
+### 📝 更新日志 (Changelog)
+
+**🚀 优化改进 (Improvements)**
+
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **节点列表滚动更流畅**：滚动节点列表时，经过鼠标的节点不再逐行高亮，停下后移动鼠标即恢复；节点地址的悬停提示只在当前悬停的节点上创建，长列表滚动时掉帧明显减少。
+
+---
+
 ## v0.5.9
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.9-10B981?style=flat-square)
