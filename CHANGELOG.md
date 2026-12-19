@@ -1,3 +1,28 @@
+## v0.5.9
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.9-10B981?style=flat-square)
+
+> 全面性能优化：面板更省电、列表更流畅，启动与重启核心时界面不再卡顿。
+
+### 📝 更新日志 (Changelog)
+
+**🚀 优化改进 (Improvements)**
+
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **后台刷新更省资源**：轮询数据没有变化时不再刷新界面或写入设置；打开面板时不再重复请求已在周期刷新中获取的数据；节点协议栈只在配置文件变化时重新解析。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **连接页更流畅**：连接数据改为在后台解码，并跳过超出展示上限的连接；连接行不再每次渲染都重新解析时间。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **列表渲染更轻**：日志行解析结果会被缓存，测速中的节点状态查询更快，面板与流量概览卡片减少了不必要的重绘。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **核心日志处理更高效**：核心输出按块切分并批量更新到界面，大量日志时占用更低。
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **其他细节优化**：菜单栏图标不再绘制用不到的高倍位图；侧边弹窗在首次打开时才创建；读取控制器配置时只读一次文件；检查系统代理助手状态时减少多余的进程查询。
+
+**🐞 修复问题 (Bug Fixes)**
+
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **启动或重启核心时界面卡顿**：启动、重启核心与校验配置改回在后台执行，不再阻塞界面。
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **Wi-Fi 自动切换配置的稳定性**：Wi-Fi 变化的回调统一在主线程处理，避免并发修改监听状态。
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **符号链接配置不刷新节点信息**：配置文件为符号链接时，修改或重新指向链接目标后，节点协议栈与节点地址也能及时更新。
+- ![Fix](https://img.shields.io/badge/Fix-EF4444?style=flat-square) **检查更新后的资源泄漏**：每次检查新版本后都会释放网络会话。
+
+---
+
 ## v0.5.8
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.8-10B981?style=flat-square)
