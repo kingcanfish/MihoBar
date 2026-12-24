@@ -3,148 +3,122 @@ import SwiftUI
 // swiftlint:disable:next type_name
 private typealias T = MenuBarLayoutTokens
 
+/// Recent rate of one traffic direction. Each direction gets its own chart and scale, so a small upload
+/// stays readable next to a large download; the caller shows the peak that the full height stands for.
 struct TrafficSparklineView: View {
-    let upValues: [Int64]
-    let downValues: [Int64]
+    let values: [Int64]
+    let tint: Color
+
+    private static let lineWidth: CGFloat = 1.5
+    private static let endDotDiameter: CGFloat = 5
 
     var body: some View {
         GeometryReader { geo in
-            let maxY = max(1.0, Double(max(self.downValues.max() ?? 0, self.upValues.max() ?? 0)))
-            let axisY = floor(geo.size.height * 0.5)
-            let upperSpan = max(1, axisY - 2)
-            let lowerSpan = max(1, geo.size.height - axisY - 2)
-            let maxPoints = 60
-            let upContext = SparklinePathContext(
-                width: geo.size.width,
-                axisY: axisY,
-                span: upperSpan,
-                maxY: maxY,
-                direction: .up,
-                maxPoints: maxPoints)
-            let downContext = SparklinePathContext(
-                width: geo.size.width,
-                axisY: axisY,
-                span: lowerSpan,
-                maxY: maxY,
-                direction: .down,
-                maxPoints: maxPoints)
+            let points = self.points(in: geo.size)
 
             ZStack {
-                self.axisPath(width: geo.size.width, axisY: axisY)
-                    .stroke(
-                        self.nativeSeparator.opacity(0.55),
-                        style: StrokeStyle(lineWidth: T.stroke, lineCap: .round))
+                self.baselinePath(in: geo.size)
+                    .stroke(self.nativeSeparator, lineWidth: T.stroke)
 
-                self.lineAreaPath(for: self.upValues, context: upContext)
+                self.areaPath(through: points, baselineY: self.baselineY(in: geo.size))
                     .fill(
                         LinearGradient(
-                            colors: [
-                                self.trafficUploadTint.opacity(0.24),
-                                self.trafficUploadTint.opacity(0.02),
-                            ],
+                            colors: [self.tint.opacity(0.38), self.tint.opacity(0.04)],
                             startPoint: .top,
                             endPoint: .bottom))
 
-                self.lineAreaPath(for: self.downValues, context: downContext)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                self.trafficDownloadTint.opacity(0.24),
-                                self.trafficDownloadTint.opacity(0.0),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom))
-
-                self.linePath(for: self.upValues, context: upContext)
+                self.linePath(through: points)
                     .stroke(
-                        self.trafficUploadTint,
-                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+                        self.tint,
+                        style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round, lineJoin: .round))
 
-                self.linePath(for: self.downValues, context: downContext)
-                    .stroke(
-                        self.trafficDownloadTint,
-                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+                if let last = points.last {
+                    Circle()
+                        .fill(self.tint)
+                        .frame(width: Self.endDotDiameter, height: Self.endDotDiameter)
+                        .position(last)
+                }
             }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func baselineY(in size: CGSize) -> CGFloat {
+        size.height - Self.endDotDiameter / 2
+    }
+
+    private func points(in size: CGSize) -> [CGPoint] {
+        let inset = Self.endDotDiameter / 2
+        let baselineY = self.baselineY(in: size)
+        let plotHeight = max(1, baselineY - inset)
+        let step = max(0, size.width - inset) / CGFloat(TrafficSparklineScale.maxPoints - 1)
+        let scale = TrafficSparklineScale(peak: self.values.max() ?? 0)
+
+        return self.values.enumerated().map { index, value in
+            let offsetFromRight = CGFloat(self.values.count - 1 - index)
+            return CGPoint(
+                x: size.width - inset - offsetFromRight * step,
+                y: baselineY - scale.ratio(for: value) * plotHeight)
         }
     }
 
-    private func linePath(for values: [Int64], context: SparklinePathContext) -> Path {
+    private func baselinePath(in size: CGSize) -> Path {
         var path = Path()
-        guard !values.isEmpty else { return path }
+        path.move(to: CGPoint(x: 0, y: self.baselineY(in: size)))
+        path.addLine(to: CGPoint(x: size.width, y: self.baselineY(in: size)))
+        return path
+    }
 
-        for index in 0..<values.count {
-            let p = self.point(at: index, in: values, context: context)
-            if index == 0 {
-                path.move(to: p)
-            } else {
-                path.addLine(to: p)
-            }
+    /// Monotone cubic curve: smooth, but never rises above a peak or dips below the baseline.
+    private func linePath(through points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+
+        let slopes = zip(points, points.dropFirst()).map { ($1.y - $0.y) / max($1.x - $0.x, .ulpOfOne) }
+        for index in slopes.indices {
+            let start = points[index]
+            let end = points[index + 1]
+            let third = (end.x - start.x) / 3
+            let startTangent = index == 0 ? 0 : self.tangent(slopes[index - 1], slopes[index])
+            let endTangent = index == slopes.count - 1 ? 0 : self.tangent(slopes[index], slopes[index + 1])
+            path.addCurve(
+                to: end,
+                control1: CGPoint(x: start.x + third, y: start.y + startTangent * third),
+                control2: CGPoint(x: end.x - third, y: end.y - endTangent * third))
         }
         return path
     }
 
-    private func lineAreaPath(for values: [Int64], context: SparklinePathContext) -> Path {
-        var path = self.linePath(for: values, context: context)
-        guard !values.isEmpty else { return path }
+    /// Harmonic mean of the neighboring slopes, flat at local extremes.
+    private func tangent(_ previous: CGFloat, _ next: CGFloat) -> CGFloat {
+        guard previous * next > 0 else { return 0 }
+        return 2 * previous * next / (previous + next)
+    }
 
-        let firstPointX = self.point(at: 0, in: values, context: context).x
-        let lastPointX = self.point(at: values.count - 1, in: values, context: context).x
-
-        path.addLine(to: CGPoint(x: lastPointX, y: context.axisY))
-        path.addLine(to: CGPoint(x: firstPointX, y: context.axisY))
+    private func areaPath(through points: [CGPoint], baselineY: CGFloat) -> Path {
+        guard let first = points.first, let last = points.last else { return Path() }
+        var path = self.linePath(through: points)
+        path.addLine(to: CGPoint(x: last.x, y: baselineY))
+        path.addLine(to: CGPoint(x: first.x, y: baselineY))
         path.closeSubpath()
         return path
     }
+}
 
-    private func point(at index: Int, in values: [Int64], context: SparklinePathContext) -> CGPoint {
-        let clampedIndex = min(max(index, 0), values.count - 1)
-        let offsetFromRight = values.count - 1 - clampedIndex
-        let x = context.width - (CGFloat(offsetFromRight) / CGFloat(max(context.maxPoints - 1, 1)) * context.width)
-        let y = self.yPosition(
-            values[clampedIndex],
-            axisY: context.axisY,
-            span: context.span,
-            maxY: context.maxY,
-            direction: context.direction)
-        return CGPoint(x: x, y: y)
+private struct TrafficSparklineScale {
+    static let maxPoints = 60
+    /// Smallest full-height rate, so idle keep-alive traffic is not blown up into tall spikes.
+    private static let minimumPeak: Double = 4 * 1024
+
+    private let peak: Double
+
+    init(peak: Int64) {
+        self.peak = max(Self.minimumPeak, Double(peak))
     }
 
-    private func axisPath(width: CGFloat, axisY: CGFloat) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: axisY))
-        path.addLine(to: CGPoint(x: width, y: axisY))
-        return path
-    }
-
-    private func yPosition(
-        _ value: Int64,
-        axisY: CGFloat,
-        span: CGFloat,
-        maxY: Double,
-        direction: LineDirection) -> CGFloat
-    {
-        let clamped = max(0.0, min(Double(value), maxY))
-        let ratio = CGFloat(clamped / maxY)
-
-        switch direction {
-        case .up:
-            return axisY - ratio * span
-        case .down:
-            return axisY + ratio * span
-        }
-    }
-
-    private struct SparklinePathContext {
-        let width: CGFloat
-        let axisY: CGFloat
-        let span: CGFloat
-        let maxY: Double
-        let direction: LineDirection
-        let maxPoints: Int
-    }
-
-    private enum LineDirection {
-        case up
-        case down
+    /// Square-root scale: one burst does not flatten the rest of the minute into the baseline.
+    func ratio(for value: Int64) -> CGFloat {
+        CGFloat((max(0, Double(value)) / self.peak).squareRoot())
     }
 }

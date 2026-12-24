@@ -4,6 +4,7 @@
 "ui.tab.connections" = "连接";
 "ui.tab.logs" = "日志";
 "ui.tab.system" = "设置";
+"ui.traffic.peak" = "峰值 %@";
 
 "ui.log_filter.all" = "全部";
 "ui.log_filter.info" = "信息";

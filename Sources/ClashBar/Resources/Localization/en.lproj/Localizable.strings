@@ -4,6 +4,7 @@
 "ui.tab.connections" = "Connection";
 "ui.tab.logs" = "Log";
 "ui.tab.system" = "Setting";
+"ui.traffic.peak" = "Peak %@";
 
 "ui.log_filter.all" = "All";
 "ui.log_filter.info" = "Info";
