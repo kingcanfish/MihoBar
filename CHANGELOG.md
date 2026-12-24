@@ -1,3 +1,17 @@
+## v0.5.11
+
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.11-10B981?style=flat-square)
+
+> 流量图更清晰，上行流量不再看不见。
+
+### 📝 更新日志 (Changelog)
+
+**🚀 优化改进 (Improvements)**
+
+- ![Optimize](https://img.shields.io/badge/Optimize-3B82F6?style=flat-square) **流量图更清晰**：上行与下行拆分为左右两张图，各自使用独立刻度并标注最近一分钟的峰值，上行流量较小时也能看清变化；曲线更平滑，末端圆点标出当前速率，突发流量不再把其余时段压平。
+
+---
+
 ## v0.5.10
 
 ![macOS](https://img.shields.io/badge/macOS-Supported-000000?style=flat-square&logo=apple) ![Version](https://img.shields.io/badge/Release-v0.5.10-10B981?style=flat-square)
